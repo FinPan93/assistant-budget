@@ -88,7 +88,7 @@ pre,.scroll{overflow-x:auto}
 <div class="row"><input type="url" id="url" placeholder="https://intranet/.../budget.csv" aria-label="Adresse du fichier CSV"><button id="get" type="button">Mettre à jour</button></div>
 </details>
 <details><summary>Comment poser les questions</summary>
-<p class="note">Citez une mesure (solde ou disponible, mandaté, engagé, BP, budgété, reports, DM, taux de réalisation), puis des filtres : une année, « direction 2 », « pôle 11 », « opération N° 3 », un compte comme « 6068 » ou un libellé comme « alimentation », « fonctionnement ». Ajoutez « par direction », « par pôle », « par opération » ou « par année » pour un détail. Deux années avec « différence » ou « entre » donnent une comparaison. « La même opération » ou une question qui commence par « et » reprend les filtres de la précédente.</p>
+<p class="note">Citez une mesure (solde ou disponible, mandaté, engagé, BP, budgété, reports, DM, taux de réalisation), puis des filtres : une année, « direction 2 », « pôle 11 », « opération N° 3 » ou quelques mots de son nom (« opération médiathèque »), un compte comme « 6068 » ou un libellé comme « alimentation », « fonctionnement ». Ajoutez « par direction », « par pôle », « par opération » ou « par année » pour un détail. Deux années avec « différence » ou « entre » donnent une comparaison. « La même opération » ou une question qui commence par « et » reprend les filtres de la précédente. Si plusieurs noms se ressemblent, l'appli les énonce et vous demande lequel : répondez par un mot ou le numéro.</p>
 </details>
 </section>
 </main>
@@ -174,9 +174,39 @@ const E = (() => {
     t = t.replace(/\bdeux mille trente\b/g, '2030').replace(/\bdeux mille vingt (?:et )?(un|deux|trois|quatre|cinq|six|sept|huit|neuf)\b/g, (m, u) => '202' + U[u]).replace(/\bdeux mille vingt\b/g, '2020');
     return t.replace(/\bdeux mille (\d)\b/g, '200$1').replace(/\bdeux mille (\d\d)\b/g, '20$1'); };
 
+  const STOP = new Set('de du des la le les l d un une en pour par dans sur au aux a et ou qui que quel quelle quels combien total montant annee annees exercice toutes tous tout avec mon ma mes notre nos sa son ses ce cet cette'.split(' '));
+  const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  const sim = (q, w) => q === w || (q.length >= 4 && w.length >= 4 && (w.startsWith(q) || q.startsWith(w) || w.slice(0, 5) === q.slice(0, 5))) || (q.length >= 5 && Math.abs(q.length - w.length) <= 1 && lev(q, w) <= 1);
+  const sig = s => s.split(' ').filter(w => w.length >= 2 && !STOP.has(w) && !/^\d+$/.test(w));
+  // Correspondance approximative sur les libellés : renvoie { pick } ou { options }
+  function fuzzy(values, words) {
+    if (!words.length) return null;
+    const scored = values.filter(v => v.label).map(v => {
+      const lw = sig(v.label);
+      const hit = words.filter(q => lw.some(w => sim(q, w))).length;
+      const cov = lw.filter(w => words.some(q => sim(q, w))).length / (lw.length || 1);
+      return { v: v.v, s: hit / words.length, cov, hit };
+    }).filter(x => x.hit > 0 && x.s >= 0.5).sort((a, b) => b.s - a.s || b.cov - a.cov);
+    if (!scored.length) return null;
+    const best = scored.filter(x => x.s === scored[0].s);
+    const top = best.filter(x => x.cov === best[0].cov);
+    if (top.length === 1 && (best.length === 1 || top[0].cov === 1)) return { pick: top[0].v };
+    return { options: best.map(x => x.v) };
+  }
+
   function parse(M, q, prev) {
+    // Réponse à « laquelle ? » : on reprend la question précédente avec le choix
+    if (prev && prev.ambiguous) {
+      const words = sig(spoken(norm(q)));
+      const opts = prev.ambiguous.options.map(v => ({ v, label: norm(v.replace(/^\s*(?:n\s*[°º]?\s*)?\d+\s*[-–:]?\s*/i, '')), code: (v.match(/^\s*(?:n\s*[°º]?\s*)?(\d+)/i) || [])[1] }));
+      const num = (spoken(norm(q)).match(/\b(\d+)\b/) || [])[1];
+      const byNum = num && opts.filter(o => o.code === num);
+      const f = byNum && byNum.length === 1 ? { pick: byNum[0].v } : fuzzy(opts, words);
+      if (f && f.pick) return parse(M, prev.q + ' « ' + f.pick + ' »', prev.prev);
+    }
     const t = ' ' + spoken(norm(q)).replace(/\bnumero\b/g, 'n') + ' ';
-    const res = { measures: [], filters: {}, years: [], group: null, compare: false, warnings: [], rate: false };
+    const res = { q, prev, measures: [], filters: {}, years: [], group: null, compare: false, warnings: [], rate: false, ambiguous: null };
+    const KWALL = M.dims.map(kwRe).join('|');
 
     // Mesures
     for (const [re, keys] of SYN) if (re.test(t)) {
@@ -213,7 +243,7 @@ const E = (() => {
           if (used.has(c)) continue;
           const hit = d.values.filter(v => v.code === c);
           if (hit.length) hit.forEach(h => picks.add(h.v));
-          else res.warnings.push(`${d.name} « ${c} » introuvable. Valeurs : ${d.values.slice(0, 12).map(v => v.code ?? v.v).join(', ')}${d.values.length > 12 ? '…' : ''}`);
+          else (res.miss = res.miss || []).push({ dim: d.name, kw: d.kw, val: c }), res.warnings.push(`${d.name.replace(/s$/, '')} « ${c} » introuvable. Valeurs : ${d.values.slice(0, 12).map(v => v.label ? v.v : v.code ?? v.v).join(' · ')}${d.values.length > 12 ? '…' : ''}`);
         }
       }
       // « n° 3 - opération », « 2 - direction »
@@ -236,6 +266,16 @@ const E = (() => {
         const n = norm(m[1]);
         d.values.filter(v => v.n === n).forEach(h => picks.add(h.v));
       }
+      // nom approché après le mot-clé : « opération école Jules Ferry »
+      if (!picks.size && !all && d.values.some(v => v.label)) {
+        const m = t.match(new RegExp('\\b(?:' + kr + ')\\s+((?:[a-z0-9%]+ ?){1,10})'));
+        if (m && !/^(n |no )?\d/.test(m[1])) {
+          const cut = m[1].split(new RegExp('\\b(?:en|pour|par|dans|sur|entre|avec|et|ou|20\\d\\d|annee|exercice|' + KWALL + '|solde|disponible|mandat\\w*|engag\\w*|bp|budget\\w*|report\\w*|dm|taux)\\b'))[0];
+          const f = fuzzy(d.values, sig(cut));
+          if (f && f.pick) picks.add(f.pick);
+          else if (f && f.options) res.ambiguous = res.ambiguous || { dim: d.name, kw: d.kw, options: f.options };
+        }
+      }
       if (picks.size && !(all && res.group === d)) res.filters[d.name] = [...picks];
       else if (!picks.size && all) res.filters[d.name] = null; // « toutes directions » : pas de filtre
     }
@@ -249,10 +289,10 @@ const E = (() => {
     }
     // Axe cité sans valeur reconnue (« direction xx »)
     for (const d of M.dims) {
-      if (d.isYear || res.filters[d.name] !== undefined || res.group === d) continue;
+      if (d.isYear || res.filters[d.name] !== undefined || res.group === d || (res.ambiguous && res.ambiguous.dim === d.name)) continue;
       const m = t.match(new RegExp('\\b(?:' + kwRe(d) + ')\\s+(?:n\\s+|no\\s+)?([a-z0-9]+)'));
       if (m && !/^(et|ou|en|de|du|des|la|le|les|pour|sur|par|a|au|aux|qui|dont)$/.test(m[1]) && !/^20\d\d$/.test(m[1]) && !res.warnings.some(w => w.startsWith(d.name)))
-        res.warnings.push(`${d.name} « ${m[1]} » non reconnue. Valeurs : ${d.values.slice(0, 12).map(v => v.code ?? v.v).join(', ')}${d.values.length > 12 ? '…' : ''}`);
+        (res.miss = res.miss || []).push({ dim: d.name, kw: d.kw, val: m[1] }), res.warnings.push(`${d.name.replace(/s$/, '')} « ${m[1]} » introuvable. Valeurs : ${d.values.slice(0, 12).map(v => v.label ? v.v : v.code ?? v.v).join(' · ')}${d.values.length > 12 ? '…' : ''}`);
     }
     for (const k of Object.keys(res.filters)) if (res.filters[k] === null) delete res.filters[k];
     if (!res.group && res.years.length >= 2 && yc) res.group = yc;
@@ -356,7 +396,16 @@ function figs(o, P, big) {
 
 function ask(q) {
   q = q.trim(); if (!q || !M) return;
-  const P = E.parse(M, q, prev), R = E.run(M, P); prev = P;
+  const P = E.parse(M, q, prev); prev = P;
+  const stop = stopSpeech(P);
+  if (stop) {
+    let h = `<p class="q">${esc(q)}</p><p class="said">${esc(stop)}</p>`;
+    if (P.ambiguous) h += `<div class="row">${P.ambiguous.options.slice(0, 12).map(v => `<button type="button" class="ghost pick" data-q="${esc(P.q + ' « ' + v + ' »')}">${esc(v)}</button>`).join('')}</div><p class="note">Touchez le bon choix, ou dites un mot qui le distingue.</p>`;
+    else h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
+    const div = document.createElement('div'); div.className = 'ans'; div.innerHTML = h; $('out').prepend(div);
+    talk(stop); return;
+  }
+  const R = E.run(M, P);
   const tags = [
     ['Mesure', P.allMeasures ? 'toutes' : P.measures.map(m => m.name).join(', ') + (P.rate ? ' + taux' : '')],
     ['Années', P.years.length ? P.years.join(', ') : 'toutes'],
@@ -398,6 +447,16 @@ const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleSt
 const sayVal = v => String(v).replace(/\s+-\s+/g, ' ').replace(/N°\s*/g, 'numéro ');
 const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.name;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'] };
+const shortName = v => String(v).replace(/^\s*(?:N\s*[°º]?\s*)?\d+\s*[-–:]\s*/i, '');
+function stopSpeech(P) {
+  if (P.ambiguous) {
+    const a = ART1[P.ambiguous.kw] || ['', P.ambiguous.dim.toLowerCase()], o = P.ambiguous.options;
+    return `${o.length} ${a[1]} correspondent : ${o.slice(0, 4).map(shortName).join(', ')}${o.length > 4 ? ', et d\'autres' : ''}. ${o.length > 4 ? 'Précisez le nom.' : 'Laquelle ?'}`;
+  }
+  if (P.miss && P.miss.length) return P.miss.map(m => `Je ne trouve pas ${(ART1[m.kw] || [m.dim.toLowerCase()])[0]} ${m.val}.`).join(' ') + ' Reformulez avec le numéro ou un mot du nom.';
+  return null;
+}
 function speech(P, R) {
   const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'] };
   const say1 = (k, vals) => {
@@ -461,6 +520,7 @@ async function readFile(file) {
 }
 
 $('f').addEventListener('submit', e => { e.preventDefault(); ask($('qi').value); $('qi').value = ''; $('qi').blur(); });
+$('out').addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) ask(b.dataset.q); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
