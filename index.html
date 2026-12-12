@@ -170,7 +170,9 @@ const E = (() => {
   const WORDS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, 'dix sept': 17, 'dix huit': 18, 'dix neuf': 19, vingt: 20 };
   const WRE = new RegExp('\\b(numero|no|n|direction|directions|pole|poles|operation|operations|nature|natures|compte|et|ou)\\s+(' + Object.keys(WORDS).sort((a, b) => b.length - a.length).join('|') + ')\\b', 'g');
   // « opération numéro trois » devient « opération numero 3 » (dictée vocale)
-  const spoken = t => { let o; do { o = t; t = t.replace(WRE, (m, k, w) => k + ' ' + WORDS[w]); } while (o !== t); return t.replace(/\bdeux mille (\d)\b/g, '200$1').replace(/\bdeux mille (\d\d)\b/g, '20$1'); };
+  const spoken = t => { let o; do { o = t; t = t.replace(WRE, (m, k, w) => k + ' ' + WORDS[w]); } while (o !== t); const U = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9 };
+    t = t.replace(/\bdeux mille trente\b/g, '2030').replace(/\bdeux mille vingt (?:et )?(un|deux|trois|quatre|cinq|six|sept|huit|neuf)\b/g, (m, u) => '202' + U[u]).replace(/\bdeux mille vingt\b/g, '2020');
+    return t.replace(/\bdeux mille (\d)\b/g, '200$1').replace(/\bdeux mille (\d\d)\b/g, '20$1'); };
 
   function parse(M, q, prev) {
     const t = ' ' + spoken(norm(q)).replace(/\bnumero\b/g, 'n') + ' ';
