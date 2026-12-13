@@ -655,14 +655,21 @@ function renderTabs() {
   const onlyDemo = tables.every(t => t.demo);
   $('tabs').innerHTML = tables.map(t => `<button type="button" data-id="${esc(t.id)}" class="${t.id === active ? 'on' : ''}" aria-pressed="${t.id === active}">${esc(t.name)}</button>`).join('') + `<button type="button" class="add" data-add="1">${onlyDemo ? '+ Mon fichier' : '+ Tableau'}</button>`;
 }
+const intros = new Map();
 function select(id, quiet) {
   const t = tables.find(x => x.id === id) || tables[0]; active = t.id;
   for (const b of $('tabs').querySelectorAll('[data-id]')) { const on = b.dataset.id === active; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  if (!cache.has(t.id)) { $('src').textContent = 'Ouverture du tableau…'; requestAnimationFrame(() => setTimeout(() => { if (active === t.id) select2(t, quiet); }, 0)); return; }
+  select2(t, quiet);
+}
+// Prépare les autres tableaux en arrière-plan pour que le changement d'onglet soit immédiat
+function warm() { const t = tables.find(x => !cache.has(x.id)); if (!t) return; (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => { try { model(t); } catch {} warm(); }); }
+function select2(t, quiet) {
   try { M = model(t); } catch (e) { $('src').textContent = 'Fichier illisible : ' + e.message; return; }
   prev = null;
   if (!$('tabs').querySelector(`[data-id="${CSS.escape(active)}"]`)) renderTabs();
   $('src').textContent = t.demo ? `Exemple anonymisé · ${M.data.length} lignes` : `${t.file} · ${M.data.length} lignes${t.date ? ' · importé le ' + t.date : ''}`;
-  if (!quiet) { $('cur').innerHTML = intro(); $('hist').innerHTML = ''; }
+  if (!quiet) { if (!intros.has(t.id)) intros.set(t.id, intro()); $('cur').innerHTML = intros.get(t.id); $('cur').dataset.q = ''; $('hist').innerHTML = ''; }
   if (!t.demo) dbSet('active', active);
   $('tabs').querySelector('.on')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
 }
@@ -672,7 +679,7 @@ function examples() {
   const yc = M.cols.find(c => c.isYear);
   const ys = yc ? [...new Set(M.data.map(r => String(r[yc.i])))].sort() : [];
   const y = ys.at(-1), y0 = ys.at(-2);
-  const top = dim => dim ? [...dim.values].filter(v => !/^pas d/i.test(shortName(v.v))).sort((a, b) => M.data.filter(r => r[dim.i] === b.v).length - M.data.filter(r => r[dim.i] === a.v).length)[0] : null;
+  const top = dim => { if (!dim) return null; const n = new Map(); for (const r of M.data) n.set(r[dim.i], (n.get(r[dim.i]) || 0) + 1); return dim.values.filter(v => !/^pas d/i.test(shortName(v.v))).sort((a, b) => (n.get(b.v) || 0) - (n.get(a.v) || 0))[0]; };
   const name = (kw, v) => v.code ? `${kw} ${v.code}` : `${kw} ${shortName(v.v).toLowerCase()}`;
   const op = top(d('operation')), dir = top(d('direction'));
   return [
@@ -717,7 +724,7 @@ function switchTable(q) {
   for (const t of tables) {
     const tn = E.norm(t.name);
     const m = n.match(new RegExp('^(?:(?:dans|sur|tableau|onglet)\\s+(?:le\\s+|les\\s+|la\\s+)?)?' + tn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'));
-    if (m && tn) { if (t.id !== active) select(t.id, true); return q.replace(new RegExp('^\\s*(?:(?:dans|sur|tableau|onglet)\\s+(?:le\\s+|les\\s+|la\\s+)?)?' + t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[:,.-]?\\s*', 'i'), '') || q; }
+    if (m && tn) { if (t.id !== active) { try { model(t); } catch {} select(t.id, true); } return q.replace(new RegExp('^\\s*(?:(?:dans|sur|tableau|onglet)\\s+(?:le\\s+|les\\s+|la\\s+)?)?' + t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[:,.-]?\\s*', 'i'), '') || q; }
   }
   return q;
 }
@@ -910,7 +917,7 @@ function store1(t, text, file, url) {
     t = { id: 't' + Date.now(), name, file, date, text, url };
     tables = tables.filter(x => !x.demo); tables.push(t);
   }
-  cache.set(t.id, tmp);
+  cache.set(t.id, tmp); intros.delete(t.id);
   saveTables().then(ok => { if (!ok) live('Non mémorisé sur cet appareil'); });
   renderTabs(); select(t.id);
   return t;
@@ -932,7 +939,7 @@ tables = [DEMO]; renderTabs(); select('demo');
 Promise.all([dbGet('tables'), dbGet('active'), dbGet('cb-data'), dbGet('cb-label')]).then(([ts, act, old, oldLab]) => {
   if (typeof ts === 'string') try { ts = JSON.parse(ts); } catch { ts = null; }
   if ((!ts || !ts.length) && old) { ts = [{ id: 't' + Date.now(), name: 'Budget', file: String(oldLab || 'Fichier importé').split(' · ')[0], date: '', text: old }]; dbSet('tables', ts); }
-  if (ts && ts.length) { tables = ts; renderTabs(); select(tables.some(t => t.id === act) ? act : tables[0].id); }
+  if (ts && ts.length) { tables = ts; renderTabs(); select(tables.some(t => t.id === act) ? act : tables[0].id); setTimeout(warm, 800); }
 });
 }
 </script>
