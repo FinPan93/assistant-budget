@@ -184,6 +184,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 <details class="help"><summary>Comment poser les questions</summary>
 <p>Citez une mesure (solde ou disponible, mandaté, réalisé, engagé, BP, budgété, taux de réalisation) puis des filtres : une année, « direction 21 », « pôle illuminations », « opération fête du personnel », « nature 6185 », « chapitre 011 ».</p>
 <p>Ajoutez « par direction », « par pôle », « par opération » pour un détail, « la plus mandatée » ou « top 3 » pour un classement, deux années avec « différence » pour une comparaison. « Et par pôle ? » reprend la question précédente.</p>
+<p>Subventions : montant sollicité, notifié (ou obtenu, accordé), perçu, taux d'obtention ; filtres par financeur (« la région », « l'ARS »), projet, politique publique, statut (« en attente », « rejetés »).</p>
 <p>Pour changer de tableau à la voix, commencez par son nom : « Subventions, versé par association ».</p>
 </details>
 </div>
@@ -230,8 +231,11 @@ const E = (() => {
   const NICE0 = { chap: 'Chapitre', 'cha vote': 'Chapitre voté' };
   const NICE = new Proxy(NICE0, { get: (o, k) => o[k] || (/^ens\b/.test(k) ? 'Engagé' : undefined) });
   // Fusionne « Nature » + « Libellé nature » en une seule colonne « 6185 - FRAIS DE ... »
+  const RENAME = { montantsollicite: 'Montant sollicité', montantnotifie: 'Montant notifié', datenotification: 'Date de notification', anneeenvoi: "Année d'envoi", projetcomplet: 'Projet (libellé complet)', financeuroriginal: 'Financeur (détail)', politiquepublique: 'Politique publique', derniersmontantpercus: 'Montant perçu', datepaiemant: 'Date de paiement', datepaiement: 'Date de paiement' };
+  const niceHead = h => { const k = norm(h).replace(/ /g, ''); if (RENAME[k]) return RENAME[k]; const c = h.replace(/([a-zà-ÿ])([A-ZÀ-Ý])/g, '$1 $2'); return c === h ? (/^[a-zà-ÿ]/.test(h) ? h.charAt(0).toUpperCase() + h.slice(1) : h) : c.charAt(0).toUpperCase() + c.slice(1).toLowerCase(); };
   function merge(table) {
-    let head = table[0].map(h => String(h).trim()), rows = table.slice(1);
+    let head = table[0].map(h => niceHead(String(h).trim())), rows = table.slice(1);
+
     const N = head.map(norm), keep = [], used = new Set();
     head.forEach((h, i) => {
       if (used.has(i) || DROP.test(N[i])) return;
@@ -246,7 +250,7 @@ const E = (() => {
       keep.push({ name: NICE[N[i]] || head[i], code: i, forceDim: CODECOL.test(N[i]) });
     });
     const merged = keep.some(k => k.lab !== undefined);
-    if (!merged && !keep.some(k => k.forceDim) && keep.length === head.length) return { table, force: new Set() };
+    if (!merged && !keep.some(k => k.forceDim) && keep.length === head.length) return { table: [head, ...rows], force: new Set() };
     const out = [keep.map(k => k.name)];
     for (const r of rows) out.push(keep.map(k => {
       if (k.lab === undefined) return r[k.code];
@@ -264,7 +268,8 @@ const E = (() => {
       const vals = rows.map(r => r[i]).filter(v => String(v ?? '').trim() !== '');
       const n = norm(name);
       const isYear = /^annee|^exercice|^an$/.test(n);
-      const numeric = !isYear && !mg.force.has(i) && vals.length && vals.filter(v => !isNaN(num(v))).length / vals.length > 0.9;
+      const amountName = /montant|budget|mandat|engag|realis|dispo|solde|sollicit|notifi|percu|verse|^bp$|^ens\b/.test(n) && !/^date|^libelle/.test(n);
+      const numeric = !isYear && !mg.force.has(i) && (vals.length ? vals.filter(v => !isNaN(num(v))).length / vals.length > 0.9 : amountName);
       return { name, i, n, isYear, numeric, pct: /%|taux|pourcent/.test(name.toLowerCase()) };
     });
     const data = rows.map(r => cols.map(c => c.numeric ? (isNaN(num(r[c.i])) ? 0 : num(r[c.i])) : String(r[c.i] ?? '').trim()));
@@ -280,16 +285,24 @@ const E = (() => {
         if (label.replace(/s$/, '') === kw || label.length < 4) label = '';
         return { v, code: m ? m[1] : null, label, n: norm(v) };
       });
-      return { ...c, kw, values };
+      return { ...c, kw, values, secondary: /\(|original|complet|detail|^date|envoi/.test(c.n + ' ' + norm(c.name)) || /\(/.test(c.name) };
     });
+    // axe en double (mêmes valeurs ligne à ligne qu'un axe précédent) : ignoré pour la recherche
+    dims.forEach((d, k) => { if (!d.secondary && dims.slice(0, k).some(o => !o.secondary && data.every(r => r[o.i] === r[d.i]))) d.secondary = true; });
     const measures = cols.filter(c => c.numeric);
-    return { head, cols, dims, measures, data };
+    const subv = measures.some(c => c.n === 'montant sollicite') && measures.some(c => c.n === 'montant notifie');
+    const rateLabel = subv ? "Taux d'obtention" : 'Taux de réalisation';
+    const rateFormula = subv ? 'Montant notifié ÷ Montant sollicité' : measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété';
+    return { head, cols, dims, measures, data, rateLabel, rateFormula };
   }
 
   const SYN = [
     [/\b(solde|soldes|disponible|disponibles|reste|restant|reliquat)\b/, ['disponible', 'solde']],
     [/\bmandat/, ['mandat']],
     [/\bpaye|\bpaie|\bpaiement/, ['mandat']],
+    [/\bsollicit|\bdemande/, ['montant sollicite']],
+    [/\bnotifi|\baccord|\bobtenu|\battribu/, ['montant notifie']],
+    [/\bpercu|\brecu|\bencaiss/, ['montant percu']],
     [/\bengag|\bens\b/, ['engag', 'encours']],
     [/\ben ?cours\b/, ['encours']],
     [/\brealise(?!r)|\bconsomme\b/, ['realise']],
@@ -299,7 +312,7 @@ const E = (() => {
     [/\breport/, ['report']],
     [/\bdm\b|decision modificative/, ['dm']],
     [/\bbudget(e|es|s)?\b(?! primitif| supplementaire)|credits? ouverts?|prevu/, ['budgete', 'budget']],
-    [/\btaux\b|%|pourcentage|realisation|execut|consommation/, ['%rate']],
+    [/\btaux\b|%|pourcentage|realisation|execut|consommation|obtention/, ['%rate']],
   ];
 
   const DIM_KW = { direction: 'directions?|dir', pole: 'poles?', operation: 'operations?|op', nature: 'natures?|comptes?|articles?', section: 'sections?', sens: 'sens', chapitre: 'chapitres?', fonction: 'fonctions?', service: 'services?' };
@@ -329,8 +342,8 @@ const E = (() => {
     if (!scored.length) return null;
     const best = scored.filter(x => x.s === scored[0].s);
     const top = best.filter(x => x.cov === best[0].cov);
-    if (top.length === 1 && (best.length === 1 || top[0].cov === 1)) return { pick: top[0].v };
-    return { options: best.map(x => x.v) };
+    if (top.length === 1 && (best.length === 1 || top[0].cov === 1)) return { pick: top[0].v, s: top[0].s };
+    return { options: best.map(x => x.v), s: best[0].s };
   }
 
   function parse(M, q, prev, forced) {
@@ -359,13 +372,13 @@ const E = (() => {
       const asc = /\b(?:(?:le|la|les) moins|minimum|min|moins (?:gros|grand|forte?|eleve)\w*|derniers?|dernieres?)\b/.test(t);
       let rd = null, n = null;
       for (const d of M.dims) {
-        if (d.isYear) continue;
+        if (d.isYear || d.secondary) continue;
         const kr = kwRe(d);
         const m = t.match(new RegExp('\\b(?:quel(?:le)?s?|top|classement|les|des|premier\\w*|dernier\\w*)\\s+(?:(?:est|sont|des|de|du)\\s+)?(?:(?:l|la|le|les)\\s+)?(?:(\\d+)\\s+)?(?:(?:premier|dernier)\\w*\\s+)?(' + kr + ')\\b'));
         if (m) { rd = d; n = m[1] ? +m[1] : (/s$/.test(m[2]) ? 5 : 1); break; }
       }
       if (!rd) for (const d of M.dims) {
-        if (d.isYear) continue;
+        if (d.isYear || d.secondary) continue;
         const m = t.match(new RegExp('\\b(' + kwRe(d) + ')\\b(?!\\s+(?:n\\s+|no\\s+)?\\d)'));
         if (m) { rd = d; n = /s$/.test(m[1]) ? 5 : 1; break; }
       }
@@ -383,7 +396,7 @@ const E = (() => {
     }
 
     // Colonne chiffrée citée par son nom (« versé », « montant attribué »)
-    for (const c of M.measures) if (!c.pct && !res.measures.includes(c) && c.n.split(' ').some(w => w.length >= 4 && !/^(sans|cours|avec|reste|non)$/.test(w) && new RegExp('\\b' + w + 's?\\b').test(t))) res.measures.push(c);
+    for (const c of M.measures) if (!c.pct && !res.measures.includes(c) && c.n.split(' ').some(w => w.length >= 4 && !/^(sans|cours|avec|reste|non|montant|derniers|date)$/.test(w) && new RegExp('\\b' + w + 's?\\b').test(t))) res.measures.push(c);
 
     // Années
     const yc = M.cols.find(c => c.isYear);
@@ -394,7 +407,7 @@ const E = (() => {
     if (g) {
       const w = g[1].replace(/s$/, '');
       if (/^(annee|an|exercice)$/.test(w) && yc) res.group = yc;
-      else res.group = M.dims.find(d => new RegExp('^(' + kwRe(d) + ')$').test(g[1]) || d.kw.startsWith(w)) || null;
+      else res.group = M.dims.filter(d => !d.secondary).find(d => new RegExp('^(' + kwRe(d) + ')$').test(g[1]) || d.kw.startsWith(w)) || null;
     }
     res.compare = res.years.length >= 2 && /\b(diff|ecart|evolution|compar|vs|versus|variation|progress|entre|par rapport)/.test(t);
 
@@ -403,7 +416,7 @@ const E = (() => {
     let tw = t;
     for (const f of forced || []) { res.filters[f.dim] = [f.v]; tw = tw.replace(' ' + f.lab + ' ', '  '); }
     for (const d of M.dims) {
-      if (d.isYear || (res.rank && res.group === d) || res.filters[d.name]) continue;
+      if (d.isYear || d.secondary || res.group === d || res.filters[d.name]) continue;
       const picks = new Set();
       const kr = kwRe(d);
       const all = new RegExp('\\b(?:tou(?:te)?s? (?:les )?)(' + kr + ')\\b').test(t);
@@ -453,11 +466,14 @@ const E = (() => {
       else if (!picks.size && all) res.filters[d.name] = null; // « toutes directions » : pas de filtre
     }
 
+    if (res.group && !res.group.isYear) for (const w of norm(res.group.name).split(' ')) tw = tw.replace(new RegExp(' ' + w + 's? '), '  ');
     // Libellé cité sans mot-clé (« alimentation », « cabinet du maire ») : on garde l'axe le plus large
-    const free = M.dims.filter(d => !d.isYear && res.filters[d.name] === undefined && res.group !== d);
+    const free = M.dims.filter(d => !d.isYear && !d.secondary && res.filters[d.name] === undefined && res.group !== d);
     const hits = new Map();
     for (const d of free) for (const v of d.values) {
       const lab = v.label || (!v.code ? v.n : '');
+      if (lab && SYN.some(([re, k]) => k[0] !== '%rate' && re.test(' ' + lab + ' ') && re.test(t))) continue;
+      if (lab && !tw.includes(' ' + lab + ' ') && new RegExp(' ' + lab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 'e?s ').test(tw)) tw = tw.replace(new RegExp(' ' + lab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 'e?s '), ' ' + lab + ' ');
       if (lab && tw.includes(' ' + lab + ' ')) { if (!hits.has(lab)) hits.set(lab, []); hits.get(lab).push({ d, v }); }
     }
     for (const [lab, hs] of [...hits.entries()].sort((a, b) => b[0].length - a[0].length)) {
@@ -482,16 +498,17 @@ const E = (() => {
       const left = sig(tw).filter(w => w.length >= 4 && !isKw(w));
       if (left.length) {
         const cand = [];
-        for (const d of M.dims.filter(d => !d.isYear && res.filters[d.name] === undefined && res.group !== d && d.values.some(v => v.label))) {
+        for (const d of M.dims.filter(d => !d.isYear && !d.secondary && res.filters[d.name] === undefined && res.group !== d && d.values.some(v => v.label))) {
           const f = fuzzy(d.values, left);
           if (f) {
             const strong = (f.pick ? [f.pick] : f.options).every(v => { const lw = sig(norm(v)); return left.filter(q => lw.some(w => sim(q, w))).length >= Math.min(2, left.length) || left.some(q => q.length >= 7 && lw.some(w => sim(q, w))); });
             if (strong) cand.push({ d, f, n: M.data.filter(r => (f.pick ? [f.pick] : f.options).includes(r[d.i])).length });
           }
         }
-        cand.sort((a, b) => b.n - a.n);
-        const picksC = cand.filter(x => x.f.pick);
-        const c = picksC[0] || cand[0];
+        cand.sort((a, b) => b.f.s - a.f.s || b.n - a.n);
+        const bestS = cand.length ? cand[0].f.s : 0;
+        const picksC = cand.filter(x => x.f.pick && x.f.s === bestS);
+        const c = picksC[0] || cand.find(x => x.f.s === bestS);
         if (picksC.length > 1) res.cross = picksC.map(x => ({ dim: x.d.name, kw: x.d.kw, v: x.f.pick, lab: '' }));
         else if (c && c.f.pick) res.filters[c.d.name] = [c.f.pick];
         else if (c) res.ambiguous = { dim: c.d.name, kw: c.d.kw, options: c.f.options };
@@ -507,7 +524,7 @@ const E = (() => {
     }
     // Axe cité sans valeur reconnue (« direction xx »)
     for (const d of M.dims) {
-      if (d.isYear || res.filters[d.name] !== undefined || res.group === d || (res.ambiguous && res.ambiguous.dim === d.name) || (res.cross && res.cross.some(o => o.dim === d.name))) continue;
+      if (d.isYear || d.secondary || res.filters[d.name] !== undefined || res.group === d || (res.ambiguous && res.ambiguous.dim === d.name) || (res.cross && res.cross.some(o => o.dim === d.name))) continue;
       const m = t.match(new RegExp('\\b(?:' + kwRe(d) + ')\\s+(?:n\\s+|no\\s+)?([a-z0-9]+)'));
       if (m && !/^(et|ou|en|de|du|des|la|le|les|pour|sur|par|a|au|aux|qui|dont)$/.test(m[1]) && !/^20\d\d$/.test(m[1]) && !res.warnings.some(w => w.startsWith(d.name)))
         (res.miss = res.miss || []).push({ dim: d.name, kw: d.kw, val: m[1] }), res.warnings.push(`${d.name.replace(/s$/, '')} « ${m[1]} » introuvable. Valeurs : ${d.values.slice(0, 12).map(v => v.label ? v.v : v.code ?? v.v).join(' · ')}${d.values.length > 12 ? '…' : ''}`);
@@ -520,7 +537,7 @@ const E = (() => {
     if (!res.measures.length) {
       const pref = ['bp', 'budgete', 'engage', 'mandate', 'realise', 'encours', 'disponible'];
       const main = pref.map(k => M.measures.find(c => c.n === k || (c.n.startsWith(k) && !c.pct))).filter(Boolean);
-      res.measures = res.rate ? M.measures.filter(c => /^(budgete|engag|mandat|realise)/.test(c.n))
+      res.measures = res.rate ? M.measures.filter(c => /^(budgete|engag|mandat|realise|montant sollicite|montant notifie)/.test(c.n))
         : (main.length >= 2 ? [...new Set(main)] : M.measures.filter(c => !c.pct));
       res.allMeasures = !res.rate;
     }
@@ -540,6 +557,8 @@ const E = (() => {
     };
     const col = s => M.measures.find(c => c.n.startsWith(s));
     const rate = rs => {
+      const so = col('montant sollicite'), no = col('montant notifie');
+      if (so && no) { const S = rs.reduce((a, r) => a + r[so.i], 0); return S ? rs.reduce((a, r) => a + r[no.i], 0) / S : null; }
       const b = col('budgete') || col('bp'), e = col('engag'), m = col('mandat'), re = M.measures.find(c => c.n === 'realise');
       if (!b || !(m || re)) return null;
       const B = rs.reduce((a, r) => a + r[b.i], 0);
@@ -549,7 +568,7 @@ const E = (() => {
     const out = { rows, total: sum(rows) };
     const by = (c, rs) => {
       const map = new Map();
-      for (const r of rs) { const k = String(r[c.i]); if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
+      for (const r of rs) { const k = String(r[c.i]) || 'Non renseigné'; if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
       return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr', { numeric: true })).map(([k, rs]) => ({ key: k, ...sum(rs) }));
     };
     if (P.compare && yc) {
@@ -595,10 +614,10 @@ const DEMO = { id: 'demo', name: 'Exemple', file: 'fichier anonymisé', date: ''
 
 const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleString('fr-FR') + ' euros';
 const sayVal = v => String(v).replace(/^\s*[^\s\d]*_[^\s]*\s+[-–]\s+/, '').replace(/\s+-\s+/g, ' ').replace(/N°\s*/g, 'numéro ').replace(/\bdir\.\s*/gi, 'direction ');
-const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.n === 'realise' ? 'le réalisé' : m.n === 'encours' ? "l'encours" : m.n === 'bs' ? 'le BS' : m.name;
+const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.n === 'realise' ? 'le réalisé' : m.n === 'encours' ? "l'encours" : m.n === 'bs' ? 'le BS' : m.n === 'montant sollicite' ? 'le montant sollicité' : m.n === 'montant notifie' ? 'le montant notifié' : m.n === 'montant percu' ? 'le montant perçu' : m.name;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'], service: ['le service', 'services'], fonction: ['la fonction', 'fonctions'], chapitre: ['le chapitre', 'chapitres'], gestionnaire: ['le gestionnaire', 'gestionnaires'], departement: ['le département', 'départements'], antenne: ["l'antenne", 'antennes'] };
-const shortName = v => String(v).replace(/^\s*(?:N\s*[°º]?\s*)?[^\s]+\s+[-–:]\s+/i, '');
+const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'], service: ['le service', 'services'], fonction: ['la fonction', 'fonctions'], chapitre: ['le chapitre', 'chapitres'], gestionnaire: ['le gestionnaire', 'gestionnaires'], departement: ['le département', 'départements'], antenne: ["l'antenne", 'antennes'], financeur: ['le financeur', 'financeurs'], politique: ['la politique', 'politiques'], projet: ['le projet', 'projets'], statut: ['le statut', 'statuts'] };
+const shortName = v => String(v).replace(/^\s*(?:N\s*[°º]?\s*)?[^\s]*[\d_][^\s]*\s+[-–:]\s+/i, '');
 function stopSpeech(P) {
   if (P.cross) {
     const say = o => { const a = (ART1[o.kw] || ['', ''])[0] || o.dim.toLowerCase(); const c = o.v.match(/^\s*0*(\d+)\s+[-–]/); return a + ' ' + (c ? c[1] : shortName(o.v).toLowerCase()); };
@@ -613,7 +632,7 @@ function stopSpeech(P) {
 }
 const yearsN = () => { const yc = M.cols.find(c => c.isYear); return yc ? new Set(M.data.map(r => r[yc.i])).size : 0; };
 function speech(P, R) {
-  const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'], sen: ['en', 'en'], sens: ['en', 'en'], service: ['du service', 'des services'], fonction: ['de la fonction', 'des fonctions'], chapitre: ['du chapitre', 'des chapitres'], gestionnaire: ['du gestionnaire', 'des gestionnaires'], departement: ['du département', 'des départements'], antenne: ["de l'antenne", 'des antennes'] };
+  const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'], sen: ['en', 'en'], sens: ['en', 'en'], service: ['du service', 'des services'], fonction: ['de la fonction', 'des fonctions'], chapitre: ['du chapitre', 'des chapitres'], gestionnaire: ['du gestionnaire', 'des gestionnaires'], departement: ['du département', 'des départements'], antenne: ["de l'antenne", 'des antennes'], financeur: ['du financeur', 'des financeurs'], politique: ['de la politique', 'des politiques'], projet: ['du projet', 'des projets'], statut: ['au statut', 'aux statuts'] };
   const say1 = (k, vals) => {
     const d = M.dims.find(x => x.name === k), a = ART[d.kw], vs = d.values.filter(v => vals.includes(v.v));
     const txt = vs.map(v => v.code && !v.label ? v.code : v.label && d.kw !== 'nature' ? sayVal(shortName(v.v)).toLowerCase() : sayVal(v.v).toLowerCase());
@@ -635,18 +654,18 @@ function speech(P, R) {
   } else if (R.groups) {
     const m = P.rate ? null : main[0], val = g => m ? sayNum(g[m.name]) : (g.__rate == null ? 'non calculable' : Math.round(g.__rate * 100) + ' pour cent');
     const gs = R.groups.slice(0, 6);
-    out = `${cap(m ? mName(m) : 'le taux de réalisation')} par ${P.group.name.toLowerCase().replace(/s$/, '')}${ctx ? ' ' + ctx : ''} : ${gs.map(g => { const dv = P.group.isYear ? null : M.dims.find(x => x.name === P.group.name).values.find(v => v.v === g.key); return (dv && dv.code && !dv.label ? (P.group.n.startsWith('operation') ? 'opération' : P.group.n.startsWith('pole') ? 'pôle' : P.group.n.startsWith('direction') ? 'direction' : P.group.name.toLowerCase()) + ' ' + dv.code : sayVal(g.key).toLowerCase()) + ', ' + val(g); }).join(' ; ')}${R.groups.length > 6 ? `. Les ${R.groups.length - 6} autres sont à l'écran` : ''}.`;
+    out = `${cap(m ? mName(m) : M.rateLabel.toLowerCase().replace(/^taux/, 'le taux'))} par ${P.group.name.toLowerCase().replace(/s$/, '')}${ctx ? ' ' + ctx : ''} : ${gs.map(g => { const dv = P.group.isYear ? null : M.dims.find(x => x.name === P.group.name).values.find(v => v.v === g.key); return (dv && dv.code && !dv.label ? (P.group.n.startsWith('operation') ? 'opération' : P.group.n.startsWith('pole') ? 'pôle' : P.group.n.startsWith('direction') ? 'direction' : P.group.name.toLowerCase()) + ' ' + dv.code : sayVal(g.key).toLowerCase()) + ', ' + val(g); }).join(' ; ')}${R.groups.length > 6 ? `. ${R.groups.length - 6 > 1 ? 'Les ' + (R.groups.length - 6) + ' autres sont' : "L'autre est"} à l'écran` : ''}.`;
   } else {
     const t = R.total;
     out = main.length === 1 && !P.rate ? `${cap(mName(main[0]))}${ctx ? ' ' + ctx : ''} est de ${sayNum(t[main[0].name])}.`
-      : `${ctx ? cap(ctx) + ' : ' : ''}${main.map(m => mName(m) + ', ' + sayNum(t[m.name])).join(' ; ')}${P.rate && t.__rate != null ? ' ; taux de réalisation, ' + Math.round(t.__rate * 100) + ' pour cent' : ''}.`;
+      : `${ctx ? cap(ctx) + ' : ' : ''}${main.map(m => mName(m) + ', ' + sayNum(t[m.name])).join(' ; ')}${P.rate && t.__rate != null ? ' ; ' + M.rateLabel.toLowerCase() + ', ' + Math.round(t.__rate * 100) + ' pour cent' : ''}.`;
   }
   const note = (P.notes || []).length ? "Pas de colonne engagé : je donne l'encours. " : '';
   return (warn + ' ' + note + out).trim();
 }
 
 
-const pretty = s => { s = String(s); return /\p{Lu}/u.test(s) && s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s; };
+const pretty = s => { s = String(s); return /\p{Lu}/u.test(s) && s === s.toUpperCase() && /\s/.test(s.trim()) ? s.charAt(0) + s.slice(1).toLowerCase() : s; };
 const disp = v => { const sn = shortName(v); return /^\s*(n\s*[°º]?\s*)?\d/i.test(v) && /^\p{L}+$/u.test(sn) && sn.length < 12 ? String(v) : pretty(sn); };
 function model(t) { if (!cache.has(t.id)) { const m = E.build(E.parseCSV(t.text)); if (!m.measures.length) throw new Error('Aucune colonne chiffrée trouvée'); cache.set(t.id, m); } return cache.get(t.id); }
 function saveTables() { return dbSet('tables', tables.filter(t => !t.demo)).then(() => dbSet('active', active)); }
@@ -682,6 +701,7 @@ function examples() {
   const top = dim => { if (!dim) return null; const n = new Map(); for (const r of M.data) n.set(r[dim.i], (n.get(r[dim.i]) || 0) + 1); return dim.values.filter(v => !/^pas d/i.test(shortName(v.v))).sort((a, b) => (n.get(b.v) || 0) - (n.get(a.v) || 0))[0]; };
   const name = (kw, v) => v.code ? `${kw} ${v.code}` : `${kw} ${shortName(v.v).toLowerCase()}`;
   const op = top(d('operation')), dir = top(d('direction'));
+  if (M.rateLabel === "Taux d'obtention") { const f = top(d('financeur')); return [f && `Montant notifié par ${shortName(f.v)}`, `Quel financeur a le plus notifié ?`, `Montant sollicité des dossiers en attente`, d('politique') && `Taux d'obtention par politique publique`].filter(Boolean); }
   return [
     op && `Solde de l'${name('opération', op)}${y ? ' en ' + y : ''}`,
     dir && `Mandaté de la ${name('direction', dir)}`,
@@ -694,14 +714,14 @@ const intro = () => `<div class="intro"><h1>Posez votre question</h1><p>Maintene
 
 function label(P) {
   const f = Object.entries(P.filters).map(([k, v]) => v.length > 1 ? `${v.length} ${k.toLowerCase()}` : disp(v[0])).join(' · ');
-  return [P.rate && !P.rank ? 'Taux de réalisation' : P.allMeasures ? 'Synthèse' : P.measures[0].name, f, P.years.join(', ')].filter(Boolean).join(' · ');
+  return [P.rate && !P.rank ? M.rateLabel : P.allMeasures ? 'Synthèse' : P.measures[0].name, f, P.years.join(', ')].filter(Boolean).join(' · ');
 }
 const bigNum = v => { const s = eur0(v).replace(' €', ''); return `<div class="big${v < 0 ? ' neg' : ''}">${esc(s)}<i>€</i></div>`; };
 const bar = (v, max) => `<u><span style="width:${(Math.abs(v) / (max || 1) * 100).toFixed(1)}%"></span></u>`;
 
 function followUps(P) {
   if (P.group || P.cross || P.ambiguous) return '';
-  const opts = ['direction', 'pole', 'operation', 'nature'].map(k => M.dims.find(d => d.kw === k)).filter(d => d && d.values.length > 1 && !P.filters[d.name]);
+  const opts = ['direction', 'pole', 'operation', 'nature', 'financeur', 'politique', 'statut', 'projet'].map(k => M.dims.find(d => d.kw === k)).filter(d => d && d.values.length > 1 && !P.filters[d.name]);
   return opts.length ? `<div class="chips">${opts.slice(0, 3).map(d => `<button type="button" data-q="Et par ${esc(d.name.toLowerCase().replace(/s$/, ''))}">Par ${esc(d.name.toLowerCase().replace(/s$/, ''))}</button>`).join('')}</div>` : '';
 }
 
@@ -764,7 +784,7 @@ function ask(q, forced) {
     if (P.allMeasures) headM = main.find(c => /^(disponible|solde)/.test(c.n)) || main[0];
     h = `<div class="ans"><small>${P.allMeasures && headM ? esc(headM.name) + ' · ' : ''}${lab}</small>${P.rate && !P.allMeasures ? `<div class="big">${esc(pct(t.__rate).replace(' %', ''))}<i>%</i></div>` : bigNum(t[headM.name])}<p class="said">« ${esc(said)} »</p></div>`;
     const rest = main.filter(c => c !== headM);
-    if (rest.length || (P.rate && headM)) h += `<div class="mini">${rest.map(c => `<div><small>${esc(c.name)}</small><b class="${t[c.name] < 0 ? 'neg' : ''}">${eur0(t[c.name])}</b></div>`).join('')}${P.rate && headM ? `<div><small>Taux de réalisation</small><b>${pct(t.__rate)}</b></div>` : ''}</div>`;
+    if (rest.length || (P.rate && headM)) h += `<div class="mini">${rest.map(c => `<div><small>${esc(c.name)}</small><b class="${t[c.name] < 0 ? 'neg' : ''}">${eur0(t[c.name])}</b></div>`).join('')}${P.rate && headM ? `<div><small>${esc(M.rateLabel)}</small><b>${pct(t.__rate)}</b></div>` : ''}</div>`;
     if (R.groups) {
       const m = P.rate ? null : (headM || main[0]), v = g => m ? g[m.name] : (g.__rate ?? 0), max = Math.max(...R.groups.map(g => Math.abs(v(g))));
       h += `<ul class="list">${R.groups.map(g => `<li class="${v(g) < 0 ? 'n' : ''}"><em></em><span>${esc(disp(g.key))}</span><b class="${v(g) < 0 ? 'neg' : ''}">${m ? eur0(v(g)) : pct(g.__rate)}</b>${bar(v(g), max)}</li>`).join('')}</ul>`;
@@ -772,7 +792,7 @@ function ask(q, forced) {
   }
   h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
   h += (P.notes || []).map(w => `<p class="note">${esc(w)}</p>`).join('');
-  if (P.rate) h += `<p class="note">Taux = ${M.measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété'}, comme dans votre fichier.</p>`;
+  if (P.rate) h += `<p class="note">${esc(M.rateLabel)} = ${esc(M.rateFormula)}.</p>`;
   h += followUps(P);
   if (R.rows.length) {
     const cols2 = M.cols.filter(c => !c.pct && (!c.numeric || P.measures.includes(c)) && new Set(R.rows.map(r => r[c.i])).size > 0);
