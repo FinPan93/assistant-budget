@@ -93,6 +93,8 @@ th{color:var(--mute);font-weight:500}
 .ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 6px 8px;font-size:13px;color:var(--mute);min-height:36px}
 .ctl button{min-height:36px;color:var(--mute)}
 .ctl button b{color:var(--ink);font-weight:600}
+.ctl button.stop{background:var(--btn);border-radius:999px;padding:0 16px;min-height:40px}
+.ctl button.stop b{color:var(--on-btn)}
 #live{flex:1;text-align:center;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row{display:flex;gap:8px}
 .talk{flex:1;height:78px;background:var(--btn);color:var(--on-btn);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 18px "Space Grotesk",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
@@ -735,9 +737,9 @@ function listView(d) {
   const art = plural(d.name).toLowerCase();
   const said = `${rows.length} ${art} : ${rows.slice(0, 12).map(([k]) => sayVal(shortName(k)).toLowerCase()).join(', ')}${rows.length > 12 ? `, et ${rows.length - 12} autres à l'écran` : ''}.`;
   const unit = M.rateLabel === "Taux d'obtention" ? 'dossier' : 'ligne';
-  const h = `<div class="ans"><small>Liste · ${esc(d.name)}</small><div class="big">${rows.length}<i>${esc(art)}</i></div><p class="said">« ${esc(said)} »</p></div>
+  const h = `<div class="ans"><small>Liste · ${esc(d.name)} · classés par ${esc(m ? m.name.toLowerCase() : '')}</small><div class="big">${rows.length}<i>${esc(art)}</i></div><p class="said">« ${esc(said)} »</p></div>
 <ul class="list">${rows.map(([k, a]) => `<li><em></em><button type="button" data-q="${esc(d.name + ' « ' + k + ' »')}" style="text-align:left;min-height:32px">${esc(disp(k))}<br><span class="note" style="margin:0">${a.n} ${unit}${a.n > 1 ? 's' : ''}</span></button><b>${m ? eur0(a.v) : ''}</b>${bar(a.v, max)}</li>`).join('')}</ul>
-<p class="note">Montants : ${esc(m ? m.name : '')}. Touchez un nom pour voir son détail.</p>`;
+<p class="note">Pour chaque valeur : le nombre de ${unit}s et le ${esc(m ? m.name.toLowerCase() : 'montant')}. Touchez un nom pour voir tous ses montants.</p>`;
   return { h, said };
 }
 function label(P) {
@@ -840,13 +842,16 @@ function talk(text) {
   const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.05;
   const v = TTS.getVoices().find(v => /^fr(-|_)FR/i.test(v.lang)) || TTS.getVoices().find(v => /^fr/i.test(v.lang));
   if (v) u.voice = v;
-  TTS.speak(u);
+  u.onstart = () => speaking(true); u.onend = u.onerror = () => speaking(false);
+  TTS.speak(u); speaking(true);
 }
+// Pendant la lecture, « Répéter » devient « Stop »
+function speaking(on) { const b = $('rep'); b.classList.toggle('stop', on); b.innerHTML = on ? '<b>■ Stop</b>' : 'Répéter'; b.setAttribute('aria-label', on ? 'Arrêter la lecture' : 'Répéter la réponse'); }
 const setVoice = on => { voiceOn = on; store.set('cb-voice', on ? '1' : '0'); voiceLabel(); $('voiceC').checked = on; if (!on && TTS) TTS.cancel(); };
 $('voiceT').addEventListener('click', () => setVoice(!voiceOn));
 $('voiceC').addEventListener('change', e => setVoice(e.target.checked));
 $('voiceC').checked = voiceOn;
-$('rep').addEventListener('click', () => { if (!lastSaid) return; const was = voiceOn; voiceOn = true; talk(lastSaid); voiceOn = was; });
+$('rep').addEventListener('click', () => { if ($('rep').classList.contains('stop')) { TTS && TTS.cancel(); speaking(false); return; } if (!lastSaid) return; const was = voiceOn; voiceOn = true; talk(lastSaid); voiceOn = was; });
 voiceLabel();
 
 /* Micro : maintenir pour parler (ou toucher une fois, puis toucher pour finir) */
