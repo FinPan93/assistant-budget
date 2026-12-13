@@ -40,6 +40,10 @@ main{flex:1;padding:6px 0 220px}
 .intro h1{font:700 clamp(32px,9vw,44px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
 .intro p{margin:0 0 14px;color:var(--mute)}
 .ex{display:grid;gap:8px}
+.in{font:700 18px "Space Grotesk",sans-serif;margin:24px 0 8px}
+.cnt{display:flex;flex-wrap:wrap;gap:8px}
+.cnt button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--soft);font:600 14px Inter}
+.cnt span{font:700 13px "Space Grotesk";background:var(--mint);color:var(--on-mint);border-radius:999px;padding:1px 8px}
 .ex button{text-align:left;border:1.5px solid var(--ink);border-radius:14px;padding:11px 14px;font-size:15px;min-height:48px}
 .q{padding:10px 20px 0;margin:0;font:500 15px/1.35 Inter;color:var(--mute)}
 .q b{color:var(--ink);font-weight:600}
@@ -185,6 +189,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 <p>Citez une mesure (solde ou disponible, mandaté, réalisé, engagé, BP, budgété, taux de réalisation) puis des filtres : une année, « direction 21 », « pôle illuminations », « opération fête du personnel », « nature 6185 », « chapitre 011 ».</p>
 <p>Ajoutez « par direction », « par pôle », « par opération » pour un détail, « la plus mandatée » ou « top 3 » pour un classement, deux années avec « différence » pour une comparaison. « Et par pôle ? » reprend la question précédente.</p>
 <p>Subventions : montant sollicité, notifié (ou obtenu, accordé), perçu, taux d'obtention ; filtres par financeur (« la région », « l'ARS »), projet, politique publique, statut (« en attente », « rejetés »).</p>
+<p>Pour voir les valeurs possibles : « liste des financeurs », « quels sont les dispositifs », ou touchez une catégorie sur l'écran d'accueil.</p>
 <p>Pour changer de tableau à la voix, commencez par son nom : « Subventions, versé par association ».</p>
 </details>
 </div>
@@ -366,6 +371,11 @@ const E = (() => {
     const res = { q, prev, forced, measures: [], filters: {}, years: [], group: null, compare: false, warnings: [], rate: false, ambiguous: null };
     const KWALL = M.dims.map(kwRe).join('|');
 
+    // Liste des valeurs : « liste des financeurs », « quels sont les dispositifs »
+    if (/\b(liste|lister|enumere\w*|quels sont|quelles sont|lesquels|lesquelles|noms? des|qui sont les)\b|\bquel(le)?s \w+s\b/.test(t) && !SYN.some(([re, k]) => k[0] !== '%rate' && re.test(t))) {
+      const d = M.dims.filter(d => !d.secondary && !d.isYear).find(d => new RegExp('\\b(?:' + kwRe(d) + ')\\b').test(t));
+      if (d) { res.list = d; return res; }
+    }
     // Classement : « l'opération la plus mandatée », « top 3 des directions », « les 5 pôles les moins engagés »
     RANK = /\b(?:(?:le|la|les) (?:plus|moins)|top|classement|class\w*|maximum|minimum|max|min|plus (?:gros|grand|forte?|eleve)\w*|moins (?:gros|grand|forte?|eleve)\w*|premiers?|premieres?|derniers?|dernieres?)\b/;
     if (RANK.test(t)) {
@@ -409,6 +419,7 @@ const E = (() => {
       if (/^(annee|an|exercice)$/.test(w) && yc) res.group = yc;
       else res.group = M.dims.filter(d => !d.secondary).find(d => new RegExp('^(' + kwRe(d) + ')$').test(g[1]) || d.kw.startsWith(w)) || null;
     }
+    if (!res.group && !res.rank) { const qg = t.match(/\bquel(?:le)?s (\w+)s\b/); if (qg) res.group = M.dims.filter(d => !d.secondary && !d.isYear).find(d => d.kw === qg[1] || d.kw.startsWith(qg[1])) || null; }
     res.compare = res.years.length >= 2 && /\b(diff|ecart|evolution|compar|vs|versus|variation|progress|entre|par rapport)/.test(t);
 
     // Filtres sur les axes
@@ -526,7 +537,7 @@ const E = (() => {
     for (const d of M.dims) {
       if (d.isYear || d.secondary || res.filters[d.name] !== undefined || res.group === d || (res.ambiguous && res.ambiguous.dim === d.name) || (res.cross && res.cross.some(o => o.dim === d.name))) continue;
       const m = t.match(new RegExp('\\b(?:' + kwRe(d) + ')\\s+(?:n\\s+|no\\s+)?([a-z0-9]+)'));
-      if (m && !/^(et|ou|en|de|du|des|la|le|les|pour|sur|par|a|au|aux|qui|dont)$/.test(m[1]) && !/^20\d\d$/.test(m[1]) && !res.warnings.some(w => w.startsWith(d.name)))
+      if (m && !/^(et|ou|en|de|du|des|la|le|les|pour|sur|par|a|au|aux|qui|dont|ont|sont|est|avec|ayant|ont|qu|que)$/.test(m[1]) && !/^20\d\d$/.test(m[1]) && !res.warnings.some(w => w.startsWith(d.name)))
         (res.miss = res.miss || []).push({ dim: d.name, kw: d.kw, val: m[1] }), res.warnings.push(`${d.name.replace(/s$/, '')} « ${m[1]} » introuvable. Valeurs : ${d.values.slice(0, 12).map(v => v.label ? v.v : v.code ?? v.v).join(' · ')}${d.values.length > 12 ? '…' : ''}`);
     }
     for (const k of Object.keys(res.filters)) if (res.filters[k] === null) delete res.filters[k];
@@ -616,7 +627,7 @@ const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleSt
 const sayVal = v => String(v).replace(/^\s*[^\s\d]*_[^\s]*\s+[-–]\s+/, '').replace(/\s+-\s+/g, ' ').replace(/N°\s*/g, 'numéro ').replace(/\bdir\.\s*/gi, 'direction ');
 const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.n === 'realise' ? 'le réalisé' : m.n === 'encours' ? "l'encours" : m.n === 'bs' ? 'le BS' : m.n === 'montant sollicite' ? 'le montant sollicité' : m.n === 'montant notifie' ? 'le montant notifié' : m.n === 'montant percu' ? 'le montant perçu' : m.name;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'], service: ['le service', 'services'], fonction: ['la fonction', 'fonctions'], chapitre: ['le chapitre', 'chapitres'], gestionnaire: ['le gestionnaire', 'gestionnaires'], departement: ['le département', 'départements'], antenne: ["l'antenne", 'antennes'], financeur: ['le financeur', 'financeurs'], politique: ['la politique', 'politiques'], projet: ['le projet', 'projets'], statut: ['le statut', 'statuts'] };
+const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'], service: ['le service', 'services'], fonction: ['la fonction', 'fonctions'], chapitre: ['le chapitre', 'chapitres'], gestionnaire: ['le gestionnaire', 'gestionnaires'], departement: ['le département', 'départements'], antenne: ["l'antenne", 'antennes'], financeur: ['le financeur', 'financeurs'], politique: ['la politique', 'politiques'], projet: ['le projet', 'projets'], statut: ['le statut', 'statuts'], dispositif: ['le dispositif', 'dispositifs'] };
 const shortName = v => String(v).replace(/^\s*(?:N\s*[°º]?\s*)?[^\s]*[\d_][^\s]*\s+[-–:]\s+/i, '');
 function stopSpeech(P) {
   if (P.cross) {
@@ -632,7 +643,7 @@ function stopSpeech(P) {
 }
 const yearsN = () => { const yc = M.cols.find(c => c.isYear); return yc ? new Set(M.data.map(r => r[yc.i])).size : 0; };
 function speech(P, R) {
-  const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'], sen: ['en', 'en'], sens: ['en', 'en'], service: ['du service', 'des services'], fonction: ['de la fonction', 'des fonctions'], chapitre: ['du chapitre', 'des chapitres'], gestionnaire: ['du gestionnaire', 'des gestionnaires'], departement: ['du département', 'des départements'], antenne: ["de l'antenne", 'des antennes'], financeur: ['du financeur', 'des financeurs'], politique: ['de la politique', 'des politiques'], projet: ['du projet', 'des projets'], statut: ['au statut', 'aux statuts'] };
+  const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'], sen: ['en', 'en'], sens: ['en', 'en'], service: ['du service', 'des services'], fonction: ['de la fonction', 'des fonctions'], chapitre: ['du chapitre', 'des chapitres'], gestionnaire: ['du gestionnaire', 'des gestionnaires'], departement: ['du département', 'des départements'], antenne: ["de l'antenne", 'des antennes'], financeur: ['du financeur', 'des financeurs'], politique: ['de la politique', 'des politiques'], projet: ['du projet', 'des projets'], statut: ['au statut', 'aux statuts'], dispositif: ['du dispositif', 'des dispositifs'] };
   const say1 = (k, vals) => {
     const d = M.dims.find(x => x.name === k), a = ART[d.kw], vs = d.values.filter(v => vals.includes(v.v));
     const txt = vs.map(v => v.code && !v.label ? v.code : v.label && d.kw !== 'nature' ? sayVal(shortName(v.v)).toLowerCase() : sayVal(v.v).toLowerCase());
@@ -710,8 +721,25 @@ function examples() {
     y0 && op && `Mandaté de l'${name('opération', op)} : différence entre ${y0} et ${y}`,
   ].filter(Boolean).slice(0, 4);
 }
-const intro = () => `<div class="intro"><h1>Posez votre question</h1><p>Maintenez le bouton noir, parlez, relâchez. La réponse s'affiche ici et elle est lue à voix haute.</p><div class="ex">${examples().map(q => `<button type="button" data-q="${esc(q)}">« ${esc(q)} »</button>`).join('')}</div></div>`;
+const plural = n => n.replace(/\s*\(.*\)$/, '').split(' ').map(w => /[sx]$/i.test(w) || w.length < 3 ? w : w + 's').join(' ');
+const contents = () => M.dims.filter(d => !d.secondary && !d.isYear && d.values.length > 1 && d.values.length <= 400).map(d => `<button type="button" data-q="Liste des ${esc(plural(d.name).toLowerCase())}">${esc(plural(d.name))}<span>${d.values.length}</span></button>`).join('');
+const intro = () => `<div class="intro"><h1>Posez votre question</h1><p>Maintenez le bouton noir, parlez, relâchez. La réponse s'affiche ici et elle est lue à voix haute.</p><div class="ex">${examples().map(q => `<button type="button" data-q="${esc(q)}">« ${esc(q)} »</button>`).join('')}</div><h2 class="in">Dans ce tableau</h2><div class="cnt">${contents()}</div><p class="note" style="margin:8px 0 0">Touchez une catégorie pour voir la liste, ou dites « liste des financeurs ».</p></div>`;
 
+// Liste des valeurs d'un axe, avec nombre de lignes et montant principal
+const mainMeasure = () => ['montant sollicite', 'budgete', 'mandate'].map(k => M.measures.find(c => c.n === k)).find(Boolean) || M.measures.find(c => !c.pct);
+function listView(d) {
+  const m = mainMeasure(), agg = new Map();
+  for (const r of M.data) { const k = r[d.i] || 'Non renseigné'; const a = agg.get(k) || { n: 0, v: 0 }; a.n++; a.v += m ? r[m.i] : 0; agg.set(k, a); }
+  const rows = [...agg.entries()].sort((a, b) => b[1].v - a[1].v);
+  const max = Math.max(...rows.map(r => Math.abs(r[1].v)));
+  const art = plural(d.name).toLowerCase();
+  const said = `${rows.length} ${art} : ${rows.slice(0, 12).map(([k]) => sayVal(shortName(k)).toLowerCase()).join(', ')}${rows.length > 12 ? `, et ${rows.length - 12} autres à l'écran` : ''}.`;
+  const unit = M.rateLabel === "Taux d'obtention" ? 'dossier' : 'ligne';
+  const h = `<div class="ans"><small>Liste · ${esc(d.name)}</small><div class="big">${rows.length}<i>${esc(art)}</i></div><p class="said">« ${esc(said)} »</p></div>
+<ul class="list">${rows.map(([k, a]) => `<li><em></em><button type="button" data-q="${esc(d.name + ' « ' + k + ' »')}" style="text-align:left;min-height:32px">${esc(disp(k))}<br><span class="note" style="margin:0">${a.n} ${unit}${a.n > 1 ? 's' : ''}</span></button><b>${m ? eur0(a.v) : ''}</b>${bar(a.v, max)}</li>`).join('')}</ul>
+<p class="note">Montants : ${esc(m ? m.name : '')}. Touchez un nom pour voir son détail.</p>`;
+  return { h, said };
+}
 function label(P) {
   const f = Object.entries(P.filters).map(([k, v]) => v.length > 1 ? `${v.length} ${k.toLowerCase()}` : disp(v[0])).join(' · ');
   return [P.rate && !P.rank ? M.rateLabel : P.allMeasures ? 'Synthèse' : P.measures[0].name, f, P.years.join(', ')].filter(Boolean).join(' · ');
@@ -753,6 +781,7 @@ function ask(q, forced) {
   q = (q || '').trim(); if (!q || !M) return;
   if (!forced) q = switchTable(q);
   const P = E.parse(M, q, forced ? prev && prev.prev : prev, forced); prev = P;
+  if (P.list) { const r = listView(P.list); show(q, r.h, r.said); return; }
   const stop = stopSpeech(P);
   if (stop) {
     lastStop = P;
