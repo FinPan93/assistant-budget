@@ -2,96 +2,165 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Assistant budgétaire vocal</title>
-<meta name="claude:search" content="Assistant vocal mobile pour interroger un tableau budgétaire en posant des questions en français, au micro ou au clavier, avec une réponse lue à voix haute. On importe un fichier CSV ou Excel (années, directions, pôles, opérations, natures, BP, engagé, mandaté, disponible) puis on demande un solde, un montant mandaté ou une comparaison entre deux années. Fonctionne hors ligne, sans service payant, avec un rendu sobre façon bulletin financier.">
-<meta name="theme-color" content="#0b5d63">
+<meta name="claude:search" content="Assistant vocal mobile pour interroger des tableaux financiers (budget, subventions, masse salariale) en posant des questions en français. On maintient un grand bouton pour parler, la réponse s'affiche en très gros chiffres sur un aplat vert menthe et elle est lue à voix haute. Design noir et blanc, onglets par fichier importé, fonctionne hors ligne.">
+<meta name="theme-color" content="#0b0b0c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Budget">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eeee);--mute:light-dark(#5b636b,#9aa8aa);--rule:light-dark(#dfe3e6,#24343a);--teal:light-dark(#0b5d63,#5cc3c9);--soft:light-dark(#eef5f5,#132124);--neg:light-dark(#b3261e,#ff8a80)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0c);--ink:light-dark(#0b0b0c,#f4f4f5);--mute:light-dark(#6b6f76,#9a9ea6);--rule:light-dark(#e4e5e7,#26282c);--mint:#b8f5d0;--on-mint:#0b0b0c;--btn:light-dark(#0b0b0c,#f4f4f5);--on-btn:light-dark(#ffffff,#0b0b0c);--neg:light-dark(#c4320a,#ff8a6b);--soft:light-dark(#f3f4f5,#17181b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-header{background:var(--teal);color:light-dark(#fff,#071012);padding:20px 16px 18px}
-header div,main{max-width:860px;margin:0 auto}
-h1{font:400 clamp(30px,6vw,44px)/1.05 "Libre Caslon Text",Georgia,serif;margin:0 0 6px}
-header p{margin:0;opacity:.9;font-size:15px}
-main{padding:16px}
-form{display:flex;gap:8px;margin:4px 0 12px}
-input[type=text],input[type=url]{flex:1;font:16px Inter,sans-serif;padding:12px 14px;border:1.5px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
-input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
-button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--teal);color:light-dark(#fff,#071012);cursor:pointer}
-button.ghost{background:var(--soft);color:var(--ink);font-weight:500}
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
-.chips button{flex:none;background:var(--soft);color:var(--ink);font-weight:500;font-size:14px;border:1px solid var(--rule)}
-.ans{border-top:2px solid var(--ink);padding:14px 0 18px;margin-top:10px}
-.q{font:400 21px/1.25 "Libre Caslon Text",Georgia,serif;margin:0 0 8px}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.tags span{font-size:13px;background:var(--soft);border-radius:6px;padding:3px 8px;color:var(--mute)}
-.tags b{color:var(--ink);font-weight:600}
-.warn{color:var(--neg);font-size:14px;margin:6px 0}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 18px}
-.fig{border-bottom:1px solid var(--rule);padding:8px 0}
-.fig small{display:block;color:var(--mute);font-size:13px}
-.fig strong{white-space:nowrap;font:400 26px/1.2 "Libre Caslon Text",Georgia,serif;font-variant-numeric:tabular-nums}
-.fig.big strong{font-size:clamp(28px,8vw,38px);color:var(--teal)}
-.neg{color:var(--neg)!important}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:6px}
-th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap}
-th:first-child,td:first-child{text-align:left;white-space:normal}
-th{font-weight:600;color:var(--mute);font-size:13px}
-.bar{height:6px;background:var(--teal);border-radius:3px;margin-top:4px;opacity:.8}
-.bar.n{background:var(--neg)}
-details{margin-top:10px}summary{cursor:pointer;color:var(--teal);font-size:14px;min-height:32px}
-.note{font-size:13px;color:var(--mute)}
-.data{background:var(--soft);border-radius:12px;padding:14px;margin:22px 0}
-.data h2{font:400 22px/1.2 "Libre Caslon Text",Georgia,serif;margin:0 0 6px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-label.file{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--teal);color:light-dark(#fff,#071012);font-weight:600;font-size:15px;cursor:pointer}
-label.file input{position:absolute;opacity:0;width:1px}
-pre,.scroll{overflow-x:auto}
-.mic{text-align:center;padding:8px 0 6px}
-#mic{width:96px;height:96px;border-radius:50%;display:inline-grid;place-items:center;padding:0;box-shadow:0 6px 20px light-dark(#0b5d6340,#0006)}
-#mic.on{background:var(--neg);animation:pulse 1.2s infinite}
-@keyframes pulse{50%{transform:scale(1.07)}}
-@media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
-#live{margin:10px 0 4px;font:400 19px/1.3 "Libre Caslon Text",Georgia,serif;min-height:1.3em}
-.tog{font-size:14px;color:var(--mute);display:inline-flex;gap:8px;align-items:center;min-height:44px}
-.tog input{width:20px;height:20px;accent-color:var(--teal)}
-.said{font-size:15px;background:var(--soft);border-left:3px solid var(--teal);padding:8px 10px;margin:0 0 10px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid var(--mint);outline-offset:2px}
+.app{max-width:640px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+header{position:sticky;top:0;background:var(--bg);z-index:5;padding-top:env(safe-area-inset-top)}
+.tabs{display:flex;gap:20px;padding:10px 20px 0;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:500 15px "Space Grotesk",sans-serif;color:var(--mute);padding:10px 0 11px;min-height:44px;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .add{color:var(--ink)}
+.src{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:6px 20px;font-size:12.5px;color:var(--mute)}
+.src button{text-decoration:underline;text-underline-offset:3px;color:var(--ink);min-height:36px;font-size:13px}
+main{flex:1;padding:6px 0 220px}
+.intro{padding:18px 20px 0}
+.intro h1{font:700 clamp(32px,9vw,44px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.intro p{margin:0 0 14px;color:var(--mute)}
+.ex{display:grid;gap:8px}
+.ex button{text-align:left;border:1.5px solid var(--ink);border-radius:14px;padding:11px 14px;font-size:15px;min-height:48px}
+.q{padding:10px 20px 0;margin:0;font:500 15px/1.35 Inter;color:var(--mute)}
+.q b{color:var(--ink);font-weight:600}
+.ans{margin:12px 14px 0;background:var(--mint);color:var(--on-mint);border-radius:18px;padding:18px 18px 16px}
+.ans small{display:block;font:500 12.5px Inter;color:#26332b}
+.big{font:700 clamp(44px,14vw,60px)/1 "Space Grotesk",sans-serif;letter-spacing:-.03em;margin:6px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.big i{font-style:normal;font-size:.55em;margin-left:4px}
+.big.t{font-size:clamp(26px,8vw,32px);line-height:1.1;letter-spacing:-.01em}
+.big .neg,.big.neg{color:#9c2500}
+.sub{font:700 22px "Space Grotesk",sans-serif;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.said{font-size:14px;line-height:1.45;margin:10px 0 0;color:#1d2a22}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 16px;padding:12px 20px 0}
+.mini div{border-top:1px solid var(--rule);padding:8px 0}
+.mini small{display:block;font-size:12px;color:var(--mute)}
+.mini b{font:700 19px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.neg{color:var(--neg)}
+.list{list-style:none;margin:0;padding:6px 20px 0}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.list em{font:700 13px "Space Grotesk";font-style:normal;color:var(--mute);min-width:1.2em}
+.list b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.list u{grid-column:2/4;height:5px;background:var(--rule);border-radius:3px;text-decoration:none;display:block}
+.list u span{display:block;height:100%;background:var(--ink);border-radius:3px}
+.list li.dim{color:var(--mute)}
+.list li.dim u span{background:var(--mute)}
+.list li.n u span{background:var(--neg)}
+.opts{padding:14px 14px 0;display:grid;gap:8px}
+.opts button{border:1.5px solid var(--ink);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;min-height:56px}
+.opts small{display:block;font-size:12px;color:var(--mute)}
+.opts b{font:600 15px Inter}
+.opts span{font:700 16px "Space Grotesk";font-variant-numeric:tabular-nums;white-space:nowrap}
+.warn{color:var(--neg);font-size:14px;margin:10px 20px 0}
+.note{font-size:13px;color:var(--mute);margin:10px 20px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:12px 20px 0}
+.chips button{font-size:13px;border:1px solid var(--ink);border-radius:999px;padding:6px 12px;min-height:36px}
+details{margin:12px 20px 0}summary{cursor:pointer;font-size:13.5px;min-height:36px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+.hist{margin:28px 20px 0;border-top:1px solid var(--rule)}
+.hist h2{font:500 13px Inter;color:var(--mute);margin:12px 0 4px}
+.hist button{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--rule)}
+.hist b{display:block;font-weight:600;font-size:14px}
+.hist span{font-size:13px;color:var(--mute)}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(to top,var(--bg) 80%,transparent)}
+.foot>div{max-width:640px;margin:0 auto;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+.ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 6px 8px;font-size:13px;color:var(--mute);min-height:36px}
+.ctl button{min-height:36px;color:var(--mute)}
+.ctl button b{color:var(--ink);font-weight:600}
+#live{flex:1;text-align:center;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{display:flex;gap:8px}
+.talk{flex:1;height:78px;background:var(--btn);color:var(--on-btn);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 18px "Space Grotesk",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.talk svg{width:26px;height:26px;flex:none}
+.talk.on{background:var(--mint);color:var(--on-mint)}
+.kb{width:78px;height:78px;border-radius:22px;border:1.5px solid var(--ink);display:grid;place-items:center}
+.kb svg{width:28px;height:28px}
+.wave{display:none;gap:3px;align-items:center;height:26px}
+.talk.on .wave{display:flex}.talk.on .mic{display:none}
+.wave i{width:4px;height:10px;background:var(--on-mint);border-radius:2px;animation:w .9s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.2s}.wave i:nth-child(4){animation-delay:.3s}.wave i:nth-child(5){animation-delay:.4s}
+@keyframes w{50%{height:26px}}
+@media(prefers-reduced-motion:reduce){.wave i{animation:none;height:18px}}
+form.type{display:flex;gap:8px;margin-bottom:8px}
+form.type[hidden]{display:none}
+form.type input{flex:1;font:16px Inter;padding:12px 14px;border:1.5px solid var(--ink);border-radius:14px;background:var(--bg);color:var(--ink);min-height:52px}
+form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;padding:0 18px;font-weight:600}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet>div{background:var(--bg);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sheet h2{font:700 24px/1.1 "Space Grotesk",sans-serif;margin:0 0 12px}
+.sheet label.f{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+.sheet input[type=text],.sheet input[type=url]{width:100%;font:16px Inter;padding:12px 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}
+.sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sug button{font-size:13px;border:1px solid var(--rule);border-radius:999px;padding:6px 12px;min-height:36px}
+.pickf{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;height:56px;border-radius:16px;background:var(--btn);color:var(--on-btn);font:700 16px "Space Grotesk",sans-serif;cursor:pointer}
+.pickf input{position:absolute;opacity:0;width:1px;height:1px}
+.sbtn{display:block;width:100%;margin-top:10px;min-height:48px;border-radius:14px;border:1.5px solid var(--ink);font-weight:600}
+.sbtn.del{border-color:var(--neg);color:var(--neg)}
+.sbtn.x{border:0;color:var(--mute);font-weight:500}
+.msg{font-size:13.5px;color:var(--mute);margin:10px 0 0}
+.help{font-size:13.5px;color:var(--mute)}
+.help p{margin:8px 0}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header><div><h1>Assistant budgétaire</h1><p id="src">Chargement des données…</p></div></header>
-<main>
-<div class="mic"><button type="button" id="mic" aria-label="Poser une question à voix haute"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg></button><p id="live">Touchez le micro et posez votre question</p><label class="tog"><input type="checkbox" id="voice" checked> Lire la réponse à voix haute</label></div>
-<form id="f"><input type="text" id="qi" placeholder="Ex. : solde de l'opération N° 3 en 2026" autocomplete="off" enterkeyhint="search" aria-label="Votre question"><button>Demander</button></form>
-<div class="chips" id="chips"></div>
-<div id="out"></div>
-
-<section class="data">
-<h2>Vos données</h2>
-<p class="note" id="info"></p>
-<div class="row">
-<label class="file">Importer un CSV ou Excel<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label>
-<button class="ghost" id="demo" type="button">Revenir à l'exemple</button>
-</div>
-<details><summary>Mise à jour depuis l'intranet</summary>
-<p class="note">Si l'appli est hébergée sur votre intranet, indiquez l'adresse du CSV publié dans le dossier partagé. Le bouton le recharge en un geste. Depuis l'appli Claude, cette option est bloquée : utilisez l'import ci-dessus.</p>
-<div class="row"><input type="url" id="url" placeholder="https://intranet/.../budget.csv" aria-label="Adresse du fichier CSV"><button id="get" type="button">Mettre à jour</button></div>
-</details>
-<details><summary>Comment poser les questions</summary>
-<p class="note">Citez une mesure (solde ou disponible, mandaté, réalisé, engagé ou encours, BP, BS, budgété, DM, taux de réalisation), puis des filtres : une année, « direction 2 », « pôle 11 », « service 2110 », « chapitre 011 », « fonction 020 », « opération N° 3 » ou quelques mots de son nom (« opération médiathèque »), un compte comme « 6068 » ou un libellé comme « alimentation », « fonctionnement ». Ajoutez « par direction », « par pôle », « par opération » ou « par année » pour un détail. Deux années avec « différence » ou « entre » donnent une comparaison. Pour un classement : « quelle est l'opération la plus mandatée », « top 3 des directions les plus engagées », « les pôles les moins mandatés ». « La même opération » ou une question qui commence par « et » reprend les filtres de la précédente. Si plusieurs noms se ressemblent, l'appli les énonce et vous demande lequel : répondez par un mot ou le numéro.</p>
-</details>
-</section>
+<div class="app">
+<header>
+<nav class="tabs" id="tabs" aria-label="Tableaux"></nav>
+<div class="src"><span id="src">Chargement…</span><button type="button" id="manage">Gérer</button></div>
+</header>
+<main id="main">
+<div id="cur"></div>
+<div id="hist"></div>
 </main>
+</div>
+
+<div class="foot"><div>
+<form class="type" id="f" hidden><input type="text" id="qi" placeholder="Écrivez votre question" autocomplete="off" enterkeyhint="send" aria-label="Votre question"><button>OK</button></form>
+<div class="ctl"><button type="button" id="voiceT">Voix : <b>activée</b></button><span id="live" aria-live="polite"></span><button type="button" id="rep">Répéter</button></div>
+<div class="row">
+<button type="button" class="talk" id="talk" aria-label="Maintenir pour parler"><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="talkT">Maintenir pour parler</span></button>
+<button type="button" class="kb" id="kb" aria-label="Écrire la question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm-9 3h2v2h-2V8Zm0 3h2v2h-2v-2ZM8 8h2v2H8V8Zm0 3h2v2H8v-2ZM7 13H5v-2h2v2Zm0-3H5V8h2v2Zm9 6H8v-2h8v2Zm0-3h-2v-2h2v2Zm0-3h-2V8h2v2Zm3 3h-2v-2h2v2Zm0-3h-2V8h2v2Z"/></svg></button>
+</div>
+</div></div>
+
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sh">
+<h2 id="sh">Ajouter un tableau</h2>
+<label class="f" for="tname">Nom de l'onglet</label>
+<input type="text" id="tname" placeholder="Budget">
+<div class="sug" id="sug"><button type="button">Budget</button><button type="button">Subventions</button><button type="button">Masse salariale</button></div>
+<label class="pickf" id="pickl">Choisir le fichier CSV ou Excel<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label>
+<p class="msg" id="smsg"></p>
+<div id="manageBox">
+<label class="f" for="url">Mise à jour depuis une adresse (intranet)</label>
+<input type="url" id="url" placeholder="https://intranet/…/budget.csv">
+<button type="button" class="sbtn" id="get">Recharger depuis cette adresse</button>
+<button type="button" class="sbtn del" id="del">Supprimer cet onglet</button>
+</div>
+<details class="help"><summary>Comment poser les questions</summary>
+<p>Citez une mesure (solde ou disponible, mandaté, réalisé, engagé, BP, budgété, taux de réalisation) puis des filtres : une année, « direction 21 », « pôle illuminations », « opération fête du personnel », « nature 6185 », « chapitre 011 ».</p>
+<p>Ajoutez « par direction », « par pôle », « par opération » pour un détail, « la plus mandatée » ou « top 3 » pour un classement, deux années avec « différence » pour une comparaison. « Et par pôle ? » reprend la question précédente.</p>
+<p>Pour changer de tableau à la voix, commencez par son nom : « Subventions, montant versé à l'association X ».</p>
+</details>
+<button type="button" class="sbtn x" id="close">Fermer</button>
+</div></div>
+
 <script>
 // Moteur : lecture CSV + compréhension des questions en français (sans IA externe)
 const E = (() => {
@@ -283,6 +352,9 @@ const E = (() => {
       for (const k of keys) { m = M.measures.find(c => !c.pct && (c.n.startsWith(k) || c.n === k)); if (m) { if (k !== keys[0] && keys[0] === 'engag') res.notes = [...(res.notes || []), `Pas de colonne « Engagé » dans ce fichier : réponse sur « ${m.name} » (engagé non encore mandaté).`]; break; } }
       if (m && !res.measures.includes(m)) res.measures.push(m);
     }
+
+    // Colonne chiffrée citée par son nom (« versé », « montant attribué »)
+    for (const c of M.measures) if (!c.pct && !res.measures.includes(c) && c.n.split(' ').some(w => w.length >= 4 && !/^(sans|cours|avec|reste|non)$/.test(w) && new RegExp('\\b' + w + 's?\\b').test(t))) res.measures.push(c);
 
     // Années
     const yc = M.cols.find(c => c.isYear);
@@ -481,111 +553,16 @@ const SAMPLE = "Année;Section;Sens;Directions;Pôles;Opérations;Natures;BP;Rep
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur = v => v.toLocaleString('fr-FR', {maximumFractionDigits: 2}) + ' €';
+const eur0 = v => Math.round(v).toLocaleString('fr-FR') + ' €';
 const pct = v => v == null ? '–' : (v * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1}) + ' %';
 const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}} };
-let M, prev = null, history = [];
 const idb = (mode, fn) => new Promise((ok, ko) => { try { const o = indexedDB.open('assistant-budget', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => ko(o.error); o.onsuccess = () => { const tx = o.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => ko(tx.error); }; } catch (e) { ko(e); } });
-const dbSet = (k, v) => idb('readwrite', st => st.put(v, k)).then(() => true, () => store.set(k, v));
+const dbSet = (k, v) => idb('readwrite', st => st.put(v, k)).then(() => true, () => store.set(k, typeof v === 'string' ? v : JSON.stringify(v)));
 const dbGet = k => idb('readonly', st => st.get(k)).then(v => v ?? store.get(k), () => store.get(k));
-const dbDel = k => { try { localStorage.removeItem(k); } catch {} return idb('readwrite', st => st.delete(k)).catch(() => {}); };
 
-function load(text, label, save) {
-  const t = E.parseCSV(text);
-  if (t.length < 2) throw new Error('Fichier vide ou illisible');
-  M = E.build(t);
-  if (!M.measures.length) throw new Error('Aucune colonne chiffrée trouvée');
-  const when = new Date().toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'});
-  if (save) { label += ' · importé le ' + when; const lab = label; Promise.all([dbSet('cb-data', text), dbSet('cb-label', lab)]).then(r => { if (!r.every(Boolean)) $('src').textContent = lab + ' (non mémorisé sur cet appareil)'; }); }
-  $('src').textContent = label;
-  const yc = M.cols.find(c => c.isYear);
-  const years = yc ? [...new Set(M.data.map(r => r[yc.i]))].sort().join(', ') : '–';
-  $('info').textContent = `${M.data.length} lignes · années ${years} · ${M.dims.filter(d=>!d.isYear).map(d => d.values.length + ' ' + d.name.toLowerCase()).join(', ')}. Les données restent sur cet appareil.`;
-  prev = null; chips(); $('out').innerHTML = '';
-}
-
-function chips() {
-  const d = n => M.dims.find(x => x.kw === n);
-  const yc = M.cols.find(c => c.isYear);
-  const ys = yc ? [...new Set(M.data.map(r => String(r[yc.i])))].sort() : [];
-  const y = ys.at(-1), y0 = ys.at(-2);
-  const top = dim => { if (!dim) return null; const n = v => M.data.filter(r => r[dim.i] === v.v && (!yc || !y0 || [y, y0].every(Y => M.data.some(x => x[dim.i] === v.v && String(x[yc.i]) === Y)))).length; return [...dim.values].sort((a, b) => n(b) - n(a))[0]; };
-  const op = top(d('operation')), dir = top(d('direction'));
-  const opTxt = op ? (op.code ? 'opération N° ' + op.code : 'opération « ' + op.v + ' »') : '';
-  const list = [
-    op && y && `Solde de l'${opTxt} en ${y} toutes directions`,
-    op && `Solde de la même opération par direction`,
-    op && y0 && `Mandaté pour l'${opTxt} en ${y0} et différence entre ${y0} et ${y}`,
-    dir && `Montant engagé pour la direction ${dir.code ?? '« ' + dir.v + ' »'}`,
-    y && `Taux de réalisation par pôle en ${y}`,
-    y0 && `Solde par opération entre ${y0} et ${y}`,
-    y && `Quelle est l'opération la plus mandatée en ${y} ?`,
-  ].filter(Boolean);
-  $('chips').innerHTML = list.map(q => `<button type="button">${esc(q)}</button>`).join('');
-}
-
-function figs(o, P, big) {
-  const items = P.measures.map(m => [m.name, o[m.name]]);
-  return `<div class="figs">${items.map(([k, v], i) => `<div class="fig ${big && i === 0 && items.length < 3 ? 'big' : ''}"><small>${esc(k)}</small><strong class="${v < 0 ? 'neg' : ''}">${eur(v)}</strong></div>`).join('')}${P.rate ? `<div class="fig big"><small>Taux de réalisation</small><strong>${pct(o.__rate)}</strong></div>` : ''}</div>`;
-}
-
-let lastStop = null;
-function ask(q, forced) {
-  q = q.trim(); if (!q || !M) return;
-  const P = E.parse(M, q, forced ? prev && prev.prev : prev, forced); prev = P;
-  const stop = stopSpeech(P);
-  if (stop) {
-    let h = `<p class="q">${esc(q)}</p><p class="said">${esc(stop)}</p>`;
-    lastStop = P;
-    if (P.cross) h += `<div class="row">${P.cross.map((o, i) => `<button type="button" class="ghost pick" data-i="${i}">${esc(o.dim)} : ${esc(o.v)}</button>`).join('')}</div><p class="note">Touchez le bon choix, ou dites « la direction », « le pôle »…</p>`;
-    else if (P.ambiguous) h += `<div class="row">${P.ambiguous.options.slice(0, 12).map(v => `<button type="button" class="ghost pick" data-q="${esc(P.q + ' « ' + v + ' »')}">${esc(v)}</button>`).join('')}</div><p class="note">Touchez le bon choix, ou dites un mot qui le distingue.</p>`;
-    else h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
-    const div = document.createElement('div'); div.className = 'ans'; div.innerHTML = h; $('out').prepend(div);
-    talk(stop); return;
-  }
-  const R = E.run(M, P);
-  const tags = [
-    ['Mesure', P.allMeasures ? 'toutes' : P.measures.map(m => m.name).join(', ') + (P.rate ? ' + taux' : '')],
-    ['Années', P.years.length ? P.years.join(', ') : 'toutes'],
-    P.rank && ['Classement', (P.rank.asc ? 'les moins' : 'les plus') + (P.rank.n > 1 ? ' · top ' + P.rank.n : '')],
-    ...Object.entries(P.filters).map(([k, v]) => [k, v.join(', ')]),
-    P.group && [P.rank ? 'Parmi les' : 'Détail par', P.group.name],
-    P.followed && ['Suite de', 'la question précédente'],
-  ].filter(Boolean);
-  let h = `<p class="q">${esc(q)}</p><p class="said">${esc(speech(P, R))}</p><div class="tags">${tags.map(([k, v]) => `<span>${esc(k)} : <b>${esc(v)}</b></span>`).join('')}</div>`;
-  h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
-  h += (P.notes || []).map(w => `<p class="note">${esc(w)}</p>`).join('');
-  if (!R.rows.length) h += `<p class="warn">Aucune ligne ne correspond à ces critères.</p>`;
-  else if (R.cmp) {
-    const {y1, y2, a, b} = R.cmp, m = P.measures[0];
-    const d = b[m.name] - a[m.name], rel = a[m.name] ? d / Math.abs(a[m.name]) : null;
-    h += `<div class="figs"><div class="fig"><small>${esc(m.name)} ${y1}</small><strong>${eur(a[m.name])}</strong></div><div class="fig"><small>${esc(m.name)} ${y2}</small><strong>${eur(b[m.name])}</strong></div><div class="fig big"><small>Différence ${y2} − ${y1}</small><strong class="${d < 0 ? 'neg' : ''}">${d > 0 ? '+' : ''}${eur(d)}</strong>${rel != null ? `<small>${rel > 0 ? '+' : ''}${pct(rel)}</small>` : ''}</div></div>`;
-    if (P.measures.length > 1) h += `<div class="scroll"><table><thead><tr><th>Mesure</th><th>${y1}</th><th>${y2}</th><th>Écart</th></tr></thead><tbody>${P.measures.map(m => `<tr><td>${esc(m.name)}</td><td>${eur(a[m.name])}</td><td>${eur(b[m.name])}</td><td class="${b[m.name]-a[m.name]<0?'neg':''}">${eur(b[m.name] - a[m.name])}</td></tr>`).join('')}</tbody></table></div>`;
-    if (R.cmp.lines) h += `<table class="stack"><thead><tr><th>${esc(P.group.name)}</th><th>${y1}</th><th>${y2}</th><th>Écart</th></tr></thead><tbody>${R.cmp.lines.map(l => `<tr><td>${esc(l.key)}</td><td>${eur(l.a[m.name])}</td><td>${eur(l.b[m.name])}</td><td class="${l.b[m.name]-l.a[m.name]<0?'neg':''}">${eur(l.b[m.name] - l.a[m.name])}</td></tr>`).join('')}</tbody></table>`;
-  } else if (R.ranked) {
-    const m = P.measures[0], first = R.ranked[0];
-    h += `<div class="figs"><div class="fig big"><small>${P.rank.asc ? 'En dernier' : 'En tête'} · ${esc(m.name)}</small><strong class="${first[m.name] < 0 ? 'neg' : ''}">${eur(first[m.name])}</strong><small>${esc(first.key)}</small></div></div>`;
-    const max = Math.max(...R.groups.map(g => Math.abs(g[m.name]))) || 1;
-    h += `<table><thead><tr><th>Rang · ${esc(P.group.name)}</th><th>${esc(m.name)}</th></tr></thead><tbody>${R.groups.map((g, i) => `<tr style="${i < P.rank.n ? 'font-weight:600' : 'opacity:.6'}"><td>${i + 1}. ${esc(g.key)}<div class="bar ${g[m.name] < 0 ? 'n' : ''}" style="width:${(Math.abs(g[m.name]) / max * 100).toFixed(1)}%"></div></td><td class="${g[m.name] < 0 ? 'neg' : ''}">${eur(g[m.name])}</td></tr>`).join('')}</tbody></table>`;
-  } else {
-    h += figs(R.total, P, true);
-    if (R.groups) {
-      const m = P.rate ? null : P.measures[0];
-      const val = g => m ? g[m.name] : (g.__rate ?? 0);
-      const max = Math.max(...R.groups.map(g => Math.abs(val(g)))) || 1;
-      const cols = P.measures.length > 3 && !P.rate ? P.measures.slice(0, 3) : P.measures;
-      h += `<table class="stack"><thead><tr><th>${esc(P.group.name)}</th>${cols.map(c => `<th>${esc(c.name)}</th>`).join('')}${P.rate ? '<th>Taux</th>' : ''}</tr></thead><tbody>${R.groups.map(g => `<tr><td>${esc(g.key)}<div class="bar ${val(g) < 0 ? 'n' : ''}" style="width:${(Math.abs(val(g)) / max * 100).toFixed(1)}%"></div></td>${cols.map(c => `<td class="${g[c.name] < 0 ? 'neg' : ''}">${eur(g[c.name])}</td>`).join('')}${P.rate ? `<td>${pct(g.__rate)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
-      if (cols.length < P.measures.length) h += `<p class="note">Tableau limité aux trois premières mesures. Nommez une mesure pour la voir seule.</p>`;
-    }
-  }
-  if (P.rate) h += `<p class="note">Taux calculé comme dans votre fichier : ${M.measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété'}.</p>`;
-  if (R.rows.length) {
-    const show = M.cols.filter(c => !c.pct && (!c.numeric || P.measures.includes(c)));
-    h += `<details><summary>Voir les ${R.rows.length} ligne${R.rows.length > 1 ? 's' : ''} utilisée${R.rows.length > 1 ? 's' : ''}</summary><div class="scroll"><table><thead><tr>${show.map(c => `<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${R.rows.slice(0, 300).map(r => `<tr>${show.map(c => `<td>${esc(c.numeric ? eur(r[c.i]) : r[c.i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-  }
-  const div = document.createElement('div'); div.className = 'ans'; div.innerHTML = h;
-  $('out').prepend(div);
-  talk(speech(P, R));
-}
+let tables = [], active = null, M = null, prev = null, lastSaid = '', lastStop = null;
+const cache = new Map();
+const DEMO = { id: 'demo', name: 'Exemple', file: 'fichier anonymisé', date: '', text: SAMPLE, demo: true };
 
 const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleString('fr-FR') + ' euros';
 const sayVal = v => String(v).replace(/^\s*[^\s\d]*_[^\s]*\s+[-–]\s+/, '').replace(/\s+-\s+/g, ' ').replace(/N°\s*/g, 'numéro ').replace(/\bdir\.\s*/gi, 'direction ');
@@ -616,7 +593,8 @@ function speech(P, R) {
   const ctx = [...Object.entries(P.filters).map(([k, v]) => say1(k, v)), P.compare ? '' : (P.years.length ? 'en ' + P.years.join(' et ') : (yearsN() > 1 ? 'toutes années confondues' : ''))].filter(Boolean).join(' ');
   const warn = P.warnings.map(w => w.split('. Valeurs')[0].replace(/^(\S+) « (.+?) ».*/, "Je n'ai pas reconnu $1 $2.")).join(' ');
   if (!R.rows.length) return (warn + ' Je ne trouve aucune ligne pour ces critères.').trim();
-  const main = P.allMeasures ? P.measures.filter(m => /^(budgete|engag|mandat|disponible)/.test(m.n)) : P.measures;
+  let main = P.allMeasures ? P.measures.filter(m => /^(budgete|engag|mandat|disponible)/.test(m.n)) : P.measures;
+  if (!main.length) main = P.measures;
   let out = '';
   if (R.cmp) {
     const m = main[0], a = R.cmp.a[m.name], b = R.cmp.b[m.name], d = b - a;
@@ -637,62 +615,268 @@ function speech(P, R) {
   const note = (P.notes || []).length ? "Pas de colonne engagé : je donne l'encours. " : '';
   return (warn + ' ' + note + out).trim();
 }
+
+
+const pretty = s => { s = String(s); return /\p{Lu}/u.test(s) && s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s; };
+const disp = v => { const sn = shortName(v); return /^\s*(n\s*[°º]?\s*)?\d/i.test(v) && /^\p{L}+$/u.test(sn) && sn.length < 12 ? String(v) : pretty(sn); };
+function model(t) { if (!cache.has(t.id)) { const m = E.build(E.parseCSV(t.text)); if (!m.measures.length) throw new Error('Aucune colonne chiffrée trouvée'); cache.set(t.id, m); } return cache.get(t.id); }
+function saveTables() { return dbSet('tables', tables.filter(t => !t.demo)).then(() => dbSet('active', active)); }
+
+function renderTabs() {
+  $('tabs').innerHTML = tables.map(t => `<button type="button" data-id="${esc(t.id)}" class="${t.id === active ? 'on' : ''}">${esc(t.name)}</button>`).join('') + `<button type="button" class="add" id="addT">+ Ajouter</button>`;
+}
+function select(id, quiet) {
+  const t = tables.find(x => x.id === id) || tables[0]; active = t.id;
+  try { M = model(t); } catch (e) { $('src').textContent = 'Fichier illisible : ' + e.message; return; }
+  prev = null; renderTabs();
+  $('src').textContent = `${t.demo ? 'Exemple anonymisé' : t.file}${t.date ? ' · importé le ' + t.date : ''} · ${M.data.length} lignes`;
+  if (!quiet) { $('cur').innerHTML = intro(); $('hist').innerHTML = ''; }
+  if (!t.demo) dbSet('active', active);
+  document.querySelector('.tabs .on')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
+}
+
+function examples() {
+  const d = n => M.dims.find(x => x.kw === n);
+  const yc = M.cols.find(c => c.isYear);
+  const ys = yc ? [...new Set(M.data.map(r => String(r[yc.i])))].sort() : [];
+  const y = ys.at(-1), y0 = ys.at(-2);
+  const top = dim => dim ? [...dim.values].filter(v => !/^pas d/i.test(shortName(v.v))).sort((a, b) => M.data.filter(r => r[dim.i] === b.v).length - M.data.filter(r => r[dim.i] === a.v).length)[0] : null;
+  const name = (kw, v) => v.code ? `${kw} ${v.code}` : `${kw} ${shortName(v.v).toLowerCase()}`;
+  const op = top(d('operation')), dir = top(d('direction'));
+  return [
+    op && `Solde de l'${name('opération', op)}${y ? ' en ' + y : ''}`,
+    dir && `Mandaté de la ${name('direction', dir)}`,
+    `Quelle est l'opération la plus mandatée${y ? ' en ' + y : ''} ?`,
+    d('pole') && `Taux de réalisation par pôle`,
+    y0 && op && `Mandaté de l'${name('opération', op)} : différence entre ${y0} et ${y}`,
+  ].filter(Boolean).slice(0, 4);
+}
+const intro = () => `<div class="intro"><h1>Posez votre question</h1><p>Maintenez le bouton noir, parlez, relâchez. La réponse s'affiche ici et elle est lue à voix haute.</p><div class="ex">${examples().map(q => `<button type="button" data-q="${esc(q)}">« ${esc(q)} »</button>`).join('')}</div></div>`;
+
+function label(P) {
+  const f = Object.entries(P.filters).map(([k, v]) => v.length > 1 ? `${v.length} ${k.toLowerCase()}` : disp(v[0])).join(' · ');
+  return [P.rate && !P.rank ? 'Taux de réalisation' : P.allMeasures ? 'Synthèse' : P.measures[0].name, f, P.years.join(', ')].filter(Boolean).join(' · ');
+}
+const bigNum = v => { const s = eur0(v).replace(' €', ''); return `<div class="big${v < 0 ? ' neg' : ''}">${esc(s)}<i>€</i></div>`; };
+const bar = (v, max) => `<u><span style="width:${(Math.abs(v) / (max || 1) * 100).toFixed(1)}%"></span></u>`;
+
+function followUps(P) {
+  if (P.group || P.cross || P.ambiguous) return '';
+  const opts = ['direction', 'pole', 'operation', 'nature'].map(k => M.dims.find(d => d.kw === k)).filter(d => d && d.values.length > 1 && !P.filters[d.name]);
+  return opts.length ? `<div class="chips">${opts.slice(0, 3).map(d => `<button type="button" data-q="Et par ${esc(d.name.toLowerCase().replace(/s$/, ''))}">Par ${esc(d.name.toLowerCase().replace(/s$/, ''))}</button>`).join('')}</div>` : '';
+}
+
+function pushHistory() {
+  const c = $('cur'); const q = c.dataset.q; if (!q) return;
+  const item = `<button type="button" data-q="${esc(q)}"><b>« ${esc(q)} »</b><span>${esc(c.dataset.said || '')}</span></button>`;
+  const h = $('hist'); const list = h.querySelector('.items');
+  if (!list) h.innerHTML = `<div class="hist"><h2>Plus tôt</h2><div class="items">${item}</div></div>`;
+  else list.insertAdjacentHTML('afterbegin', item);
+}
+function show(q, html, said) {
+  pushHistory();
+  const c = $('cur'); c.dataset.q = q; c.dataset.said = said; c.innerHTML = `<p class="q">Vous : <b>« ${esc(q)} »</b></p>` + html;
+  scrollTo({top: 0, behavior: 'smooth'});
+  lastSaid = said; talk(said);
+}
+
+function switchTable(q) {
+  const n = E.norm(q);
+  for (const t of tables) {
+    const tn = E.norm(t.name);
+    const m = n.match(new RegExp('^(?:(?:dans|sur|tableau|onglet)\\s+(?:le\\s+|les\\s+|la\\s+)?)?' + tn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'));
+    if (m && tn) { if (t.id !== active) select(t.id, true); return q.replace(new RegExp('^\\s*(?:(?:dans|sur|tableau|onglet)\\s+(?:le\\s+|les\\s+|la\\s+)?)?' + t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[:,.-]?\\s*', 'i'), '') || q; }
+  }
+  return q;
+}
+
+function ask(q, forced) {
+  q = (q || '').trim(); if (!q || !M) return;
+  if (!forced) q = switchTable(q);
+  const P = E.parse(M, q, forced ? prev && prev.prev : prev, forced); prev = P;
+  const stop = stopSpeech(P);
+  if (stop) {
+    lastStop = P;
+    const m = P.measures[0], val = P2 => { try { const R2 = E.run(M, P2); return m ? eur0(R2.total[m.name]) : ''; } catch { return ''; } };
+    let h = `<div class="ans"><small>${P.cross || P.ambiguous ? 'Précision nécessaire' : 'Introuvable'}</small><div class="big t">${P.cross ? 'Lequel ?' : P.ambiguous ? 'Laquelle ?' : 'Je ne trouve pas'}</div><p class="said">« ${esc(stop)} »</p></div>`;
+    if (P.cross) h += `<div class="opts">${P.cross.map((o, i) => { const c = o.v.match(/^\s*0*(\d+)\s+[-–]/); return `<button type="button" data-i="${i}"><p style="margin:0"><small>${esc(o.dim)}${c ? ' ' + esc(c[1]) : ''}</small><b>${esc(disp(o.v))}</b></p><span>${esc(val(E.parse(M, P.q, P.prev, [...(P.forced || []), o])))}</span></button>`; }).join('')}</div>`;
+    else if (P.ambiguous) h += `<div class="opts">${P.ambiguous.options.slice(0, 8).map(v => `<button type="button" data-q="${esc(P.q + ' « ' + v + ' »')}"><p style="margin:0"><small>${esc(P.ambiguous.dim)}</small><b>${esc(disp(v))}</b></p><span>${esc(val(E.parse(M, P.q + ' « ' + v + ' »', P.prev, P.forced)))}</span></button>`).join('')}</div>`;
+    else h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
+    show(q, h, stop); return;
+  }
+  const R = E.run(M, P), said = speech(P, R);
+  let h = '';
+  const lab = esc(label(P));
+  if (!R.rows.length) h = `<div class="ans"><small>${lab}</small><div class="big t">Aucune ligne</div><p class="said">« ${esc(said)} »</p></div>`;
+  else if (R.cmp) {
+    const {y1, y2, a, b} = R.cmp, m = P.measures[0], d = b[m.name] - a[m.name], rel = a[m.name] ? d / Math.abs(a[m.name]) : null;
+    h = `<div class="ans"><small>${esc(m.name)} · différence ${y2} − ${y1}</small><div class="big${d < 0 ? ' neg' : ''}">${d > 0 ? '+' : ''}${esc(eur0(d).replace(' €', ''))}<i>€</i></div>${rel != null ? `<p class="sub">${rel > 0 ? '+' : ''}${pct(rel)}</p>` : ''}<p class="said">« ${esc(said)} »</p></div>`;
+    h += `<div class="mini"><div><small>${esc(m.name)} ${y1}</small><b>${eur0(a[m.name])}</b></div><div><small>${esc(m.name)} ${y2}</small><b>${eur0(b[m.name])}</b></div></div>`;
+    if (R.cmp.lines) { const max = Math.max(...R.cmp.lines.map(l => Math.abs(l.b[m.name] - l.a[m.name]))); h += `<ul class="list">${R.cmp.lines.map(l => { const dd = l.b[m.name] - l.a[m.name]; return `<li class="${dd < 0 ? 'n' : ''}"><em></em><span>${esc(disp(l.key))}</span><b class="${dd < 0 ? 'neg' : ''}">${dd > 0 ? '+' : ''}${eur0(dd)}</b>${bar(dd, max)}</li>`; }).join('')}</ul>`; }
+  } else if (R.ranked) {
+    const m = P.measures[0], first = R.ranked[0], max = Math.max(...R.groups.map(g => Math.abs(g[m.name])));
+    h = `<div class="ans"><small>${P.rank.asc ? 'En dernier' : 'En tête'} · ${esc(m.name)}</small><div class="big t">${esc(disp(first.key))}</div><p class="sub">${eur0(first[m.name])}</p><p class="said">« ${esc(said)} »</p></div>`;
+    h += `<ol class="list">${R.groups.slice(0, Math.max(10, P.rank.n)).map((g, i) => `<li class="${i >= P.rank.n ? 'dim' : ''} ${g[m.name] < 0 ? 'n' : ''}"><em>${i + 1}</em><span>${esc(disp(g.key))}</span><b>${eur0(g[m.name])}</b>${bar(g[m.name], max)}</li>`).join('')}</ol>`;
+    if (R.groups.length > 10) h += `<p class="note">${R.groups.length - 10} autres non affichés.</p>`;
+  } else {
+    const t = R.total;
+    const main = P.allMeasures ? P.measures : P.measures;
+    let headM = P.rate ? null : main[0];
+    if (P.allMeasures) headM = main.find(c => /^(disponible|solde)/.test(c.n)) || main[0];
+    h = `<div class="ans"><small>${P.allMeasures && headM ? esc(headM.name) + ' · ' : ''}${lab}</small>${P.rate && !P.allMeasures ? `<div class="big">${esc(pct(t.__rate).replace(' %', ''))}<i>%</i></div>` : bigNum(t[headM.name])}<p class="said">« ${esc(said)} »</p></div>`;
+    const rest = main.filter(c => c !== headM);
+    if (rest.length || (P.rate && headM)) h += `<div class="mini">${rest.map(c => `<div><small>${esc(c.name)}</small><b class="${t[c.name] < 0 ? 'neg' : ''}">${eur0(t[c.name])}</b></div>`).join('')}${P.rate && headM ? `<div><small>Taux de réalisation</small><b>${pct(t.__rate)}</b></div>` : ''}</div>`;
+    if (R.groups) {
+      const m = P.rate ? null : (headM || main[0]), v = g => m ? g[m.name] : (g.__rate ?? 0), max = Math.max(...R.groups.map(g => Math.abs(v(g))));
+      h += `<ul class="list">${R.groups.map(g => `<li class="${v(g) < 0 ? 'n' : ''}"><em></em><span>${esc(disp(g.key))}</span><b class="${v(g) < 0 ? 'neg' : ''}">${m ? eur0(v(g)) : pct(g.__rate)}</b>${bar(v(g), max)}</li>`).join('')}</ul>`;
+    }
+  }
+  h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
+  h += (P.notes || []).map(w => `<p class="note">${esc(w)}</p>`).join('');
+  if (P.rate) h += `<p class="note">Taux = ${M.measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété'}, comme dans votre fichier.</p>`;
+  h += followUps(P);
+  if (R.rows.length) {
+    const cols2 = M.cols.filter(c => !c.pct && (!c.numeric || P.measures.includes(c)) && new Set(R.rows.map(r => r[c.i])).size > 0);
+    h += `<details><summary>Voir les ${R.rows.length} ligne${R.rows.length > 1 ? 's' : ''} utilisée${R.rows.length > 1 ? 's' : ''}</summary><div class="scroll"><table><thead><tr>${cols2.map(c => `<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${R.rows.slice(0, 200).map(r => `<tr>${cols2.map(c => `<td>${esc(c.numeric ? eur(r[c.i]) : r[c.i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  }
+  show(q, h, said);
+}
+
+/* Voix */
 const TTS = window.speechSynthesis;
+let voiceOn = store.get('cb-voice') !== '0';
+const voiceLabel = () => { $('voiceT').innerHTML = `Voix : <b>${voiceOn ? 'activée' : 'coupée'}</b>`; };
 function talk(text) {
-  if (!TTS || !$('voice').checked) return;
+  if (!TTS || !voiceOn || !text) return;
   TTS.cancel();
   const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.05;
   const v = TTS.getVoices().find(v => /^fr(-|_)FR/i.test(v.lang)) || TTS.getVoices().find(v => /^fr/i.test(v.lang));
   if (v) u.voice = v;
   TTS.speak(u);
 }
+$('voiceT').addEventListener('click', () => { voiceOn = !voiceOn; store.set('cb-voice', voiceOn ? '1' : '0'); voiceLabel(); if (!voiceOn && TTS) TTS.cancel(); });
+$('rep').addEventListener('click', () => { if (!lastSaid) return; const was = voiceOn; voiceOn = true; talk(lastSaid); voiceOn = was; });
+voiceLabel();
+
+/* Micro : maintenir pour parler (ou toucher une fois, puis toucher pour finir) */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, heard = '';
-$('mic').addEventListener('click', () => {
-  if (TTS) { TTS.cancel(); TTS.speak(new SpeechSynthesisUtterance('')); } // débloque la voix sur iPhone
-  if (!SR) { $('live').textContent = "Micro non disponible dans ce navigateur. Touchez la zone de texte et utilisez le micro du clavier."; $('qi').focus(); return; }
-  if (rec) { rec.stop(); return; }
-  rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false; heard = '';
-  rec.onstart = () => { $('mic').classList.add('on'); $('live').textContent = "J'écoute…"; };
-  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(' '); $('live').textContent = heard; };
-  rec.onerror = e => { $('live').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? "Accès au micro refusé. Autorisez-le dans les réglages du navigateur, ou utilisez le micro du clavier." : e.error === 'no-speech' ? "Je n'ai rien entendu. Touchez le micro et réessayez." : 'Erreur micro : ' + e.error; };
-  rec.onend = () => { $('mic').classList.remove('on'); rec = null; if (heard.trim()) ask(heard); };
-  try { rec.start(); } catch (err) { rec = null; $('live').textContent = 'Micro indisponible : ' + err.message; }
+let rec = null, heard = '', holding = false, t0 = 0, toggleMode = false;
+const live = t => { $('live').textContent = t; };
+function startRec() {
+  if (TTS) { TTS.cancel(); TTS.speak(new SpeechSynthesisUtterance('')); }
+  if (!SR) { live('Micro indisponible ici : utilisez le clavier'); $('f').hidden = false; $('qi').focus(); return false; }
+  heard = '';
+  rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+  rec.onstart = () => { $('talk').classList.add('on'); $('talkT').textContent = 'J\'écoute…'; live('Relâchez pour envoyer'); };
+  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(' '); $('talkT').textContent = '« ' + heard + ' »'; };
+  rec.onerror = e => { live(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Micro refusé : autorisez-le dans les réglages' : e.error === 'no-speech' ? 'Je n\'ai rien entendu' : 'Erreur micro : ' + e.error); };
+  rec.onend = () => {
+    if (holding && !heard.trim()) { try { rec.start(); return; } catch {} }
+    $('talk').classList.remove('on'); $('talkT').textContent = 'Maintenir pour parler'; rec = null; toggleMode = false;
+    if (heard.trim()) { live(''); ask(heard); }
+  };
+  try { rec.start(); return true; } catch (err) { rec = null; live('Micro indisponible : ' + err.message); return false; }
+}
+const talkBtn = $('talk');
+talkBtn.addEventListener('contextmenu', e => e.preventDefault());
+talkBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (rec && toggleMode) { holding = false; rec.stop(); return; }
+  if (rec) return;
+  t0 = Date.now(); holding = true; startRec();
+  try { talkBtn.setPointerCapture(e.pointerId); } catch {}
 });
-$('voice').checked = store.get('cb-voice') !== '0';
-$('voice').addEventListener('change', e => { store.set('cb-voice', e.target.checked ? '1' : '0'); if (!e.target.checked && TTS) TTS.cancel(); });
+const release = () => {
+  if (!holding) return; holding = false;
+  if (Date.now() - t0 < 350) { toggleMode = true; live('Touchez à nouveau pour envoyer'); return; }
+  if (rec) rec.stop();
+};
+talkBtn.addEventListener('pointerup', release);
+talkBtn.addEventListener('pointercancel', release);
+talkBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if (rec) { holding = false; rec.stop(); } else { toggleMode = true; startRec(); } } });
+
+$('kb').addEventListener('click', () => { const f = $('f'); f.hidden = !f.hidden; if (!f.hidden) $('qi').focus(); });
+$('f').addEventListener('submit', e => { e.preventDefault(); const q = $('qi').value; $('qi').value = ''; $('qi').blur(); ask(q); });
+$('main').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
+  else if (b.dataset.q) ask(b.dataset.q);
+});
+
+/* Onglets et fichiers */
+let sheetMode = 'add';
+function openSheet(mode) {
+  sheetMode = mode; const t = tables.find(x => x.id === active);
+  $('sh').textContent = mode === 'add' ? 'Ajouter un tableau' : 'Gérer « ' + t.name + ' »';
+  $('tname').value = mode === 'add' ? '' : (t.demo ? '' : t.name);
+  $('pickl').firstChild.textContent = mode === 'add' ? 'Choisir le fichier CSV ou Excel' : 'Remplacer par un nouveau fichier';
+  $('manageBox').hidden = mode === 'add' || t.demo;
+  $('url').value = (t && t.url) || '';
+  $('smsg').textContent = mode === 'add' ? 'Le fichier reste sur ce téléphone. Rien n\'est envoyé sur Internet.' : (t.demo ? 'Ceci est l\'exemple. Ajoutez votre propre fichier avec « + Ajouter ».' : `${t.file} · ${M.data.length} lignes`);
+  $('sheet').hidden = false;
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'addT') openSheet('add'); else select(b.dataset.id); });
+$('manage').addEventListener('click', () => openSheet('manage'));
+$('close').addEventListener('click', () => { $('sheet').hidden = true; });
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
+$('sug').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('tname').value = b.textContent; });
+$('tname').addEventListener('change', () => {
+  if (sheetMode !== 'manage') return; const t = tables.find(x => x.id === active); const n = $('tname').value.trim();
+  if (t && !t.demo && n) { t.name = n; saveTables(); renderTabs(); }
+});
 
 async function readFile(file) {
   const buf = await file.arrayBuffer();
   if (/\.xlsx?$/i.test(file.name)) {
-    $('src').textContent = 'Ouverture du fichier Excel…';
-    if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => ko(new Error('Lecture Excel indisponible hors ligne : enregistrez le fichier en CSV')); document.head.append(s); });
+    $('smsg').textContent = 'Ouverture du fichier Excel…';
+    if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => ko(new Error('lecture Excel indisponible hors ligne, enregistrez le fichier en CSV')); document.head.append(s); });
     const wb = XLSX.read(buf, {type: 'array'});
     return XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], {FS: ';'});
   }
   return E.decode(buf);
 }
-
-$('f').addEventListener('submit', e => { e.preventDefault(); ask($('qi').value); $('qi').value = ''; $('qi').blur(); });
-$('out').addEventListener('click', e => { const b = e.target.closest('.pick'); if (!b) return; if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]); else ask(b.dataset.q); });
-$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
+function upsert(text, file, url) {
+  const date = new Date().toLocaleDateString('fr-FR');
+  const tmp = E.build(E.parseCSV(text)); if (!tmp.measures.length) throw new Error('aucune colonne chiffrée trouvée');
+  let t = sheetMode === 'manage' ? tables.find(x => x.id === active) : null;
+  if (t && t.demo) t = null;
+  if (t) { Object.assign(t, { text, file, date }); if (url) t.url = url; }
+  else {
+    const name = $('tname').value.trim() || ['Budget', 'Subventions', 'Masse salariale'].find(n => !tables.some(x => x.name === n)) || 'Tableau ' + (tables.length + 1);
+    t = { id: 't' + Date.now(), name, file, date, text, url };
+    tables = tables.filter(x => !x.demo); tables.push(t);
+  }
+  cache.delete(t.id); cache.set(t.id, tmp);
+  saveTables().then(ok => { if (!ok) live('Non mémorisé sur cet appareil'); });
+  $('sheet').hidden = true; select(t.id);
+}
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { load(await readFile(f), f.name, true); } catch (err) { $('src').textContent = 'Erreur : ' + err.message; }
+  try { upsert(await readFile(f), f.name); } catch (err) { $('smsg').textContent = 'Erreur : ' + err.message; }
   e.target.value = '';
 });
-$('demo').addEventListener('click', () => { dbDel('cb-data'); load(SAMPLE, 'Exemple : fichier anonymisé (49 lignes)', false); });
-$('url').value = store.get('cb-url') || '';
 $('get').addEventListener('click', async () => {
-  const u = $('url').value.trim(); if (!u) return; store.set('cb-url', u);
-  $('src').textContent = 'Téléchargement…';
-  try { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status); load(E.decode(await r.arrayBuffer()), u.split('/').pop(), true); }
-  catch (err) { $('src').textContent = 'Mise à jour impossible depuis cette adresse (' + err.message + '). Importez le fichier à la place.'; }
+  const u = $('url').value.trim(); if (!u) return;
+  $('smsg').textContent = 'Téléchargement…';
+  try { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status); upsert(E.decode(await r.arrayBuffer()), u.split('/').pop(), u); }
+  catch (err) { $('smsg').textContent = 'Mise à jour impossible depuis cette adresse (' + err.message + ').'; }
+});
+$('del').addEventListener('click', () => {
+  const t = tables.find(x => x.id === active); if (!t || t.demo) return;
+  if ($('del').dataset.sure !== '1') { $('del').dataset.sure = '1'; $('del').textContent = 'Touchez encore pour confirmer'; return; }
+  $('del').dataset.sure = ''; $('del').textContent = 'Supprimer cet onglet';
+  tables = tables.filter(x => x !== t); cache.delete(t.id);
+  if (!tables.length) tables = [DEMO];
+  saveTables(); $('sheet').hidden = true; select(tables[0].id);
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-load(SAMPLE, 'Exemple : fichier anonymisé (49 lignes)', false);
-Promise.all([dbGet('cb-data'), dbGet('cb-label')]).then(([saved, lab]) => { if (saved) try { load(saved, lab || 'Données importées', false); } catch {} });
+tables = [DEMO]; select('demo');
+Promise.all([dbGet('tables'), dbGet('active'), dbGet('cb-data'), dbGet('cb-label')]).then(([ts, act, old, oldLab]) => {
+  if (typeof ts === 'string') try { ts = JSON.parse(ts); } catch { ts = null; }
+  if ((!ts || !ts.length) && old) { ts = [{ id: 't' + Date.now(), name: 'Budget', file: String(oldLab || 'Fichier importé').split(' · ')[0], date: '', text: old }]; dbSet('tables', ts); }
+  if (ts && ts.length) { tables = ts; select(tables.some(t => t.id === act) ? act : tables[0].id); }
+});
 }
 </script>
 </body>
