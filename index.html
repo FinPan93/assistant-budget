@@ -88,7 +88,7 @@ pre,.scroll{overflow-x:auto}
 <div class="row"><input type="url" id="url" placeholder="https://intranet/.../budget.csv" aria-label="Adresse du fichier CSV"><button id="get" type="button">Mettre à jour</button></div>
 </details>
 <details><summary>Comment poser les questions</summary>
-<p class="note">Citez une mesure (solde ou disponible, mandaté, engagé, BP, budgété, reports, DM, taux de réalisation), puis des filtres : une année, « direction 2 », « pôle 11 », « opération N° 3 » ou quelques mots de son nom (« opération médiathèque »), un compte comme « 6068 » ou un libellé comme « alimentation », « fonctionnement ». Ajoutez « par direction », « par pôle », « par opération » ou « par année » pour un détail. Deux années avec « différence » ou « entre » donnent une comparaison. Pour un classement : « quelle est l'opération la plus mandatée », « top 3 des directions les plus engagées », « les pôles les moins mandatés ». « La même opération » ou une question qui commence par « et » reprend les filtres de la précédente. Si plusieurs noms se ressemblent, l'appli les énonce et vous demande lequel : répondez par un mot ou le numéro.</p>
+<p class="note">Citez une mesure (solde ou disponible, mandaté, réalisé, engagé ou encours, BP, BS, budgété, DM, taux de réalisation), puis des filtres : une année, « direction 2 », « pôle 11 », « service 2110 », « chapitre 011 », « fonction 020 », « opération N° 3 » ou quelques mots de son nom (« opération médiathèque »), un compte comme « 6068 » ou un libellé comme « alimentation », « fonctionnement ». Ajoutez « par direction », « par pôle », « par opération » ou « par année » pour un détail. Deux années avec « différence » ou « entre » donnent une comparaison. Pour un classement : « quelle est l'opération la plus mandatée », « top 3 des directions les plus engagées », « les pôles les moins mandatés ». « La même opération » ou une question qui commence par « et » reprend les filtres de la précédente. Si plusieurs noms se ressemblent, l'appli les énonce et vous demande lequel : répondez par un mot ou le numéro.</p>
 </details>
 </section>
 </main>
@@ -126,14 +126,46 @@ const E = (() => {
   };
 
   // Construit le modèle : colonnes texte (axes) et colonnes chiffrées (mesures)
-  function build(table) {
+  // Colonnes techniques des exports du logiciel financier, ignorées
+  const DROP = /^(code controle|niveau vote|libelle compte|nombre ca|budget$|numero d enveloppe|libelle enveloppe|programme$|annee d ap|cha vote|libelle cha vote)/;
+  const CODECOL = /^(chap|code|gestionnaire|fonction|nature|operation|service|antenne|compte|article|chapitre|budget$|programme|enveloppe|niveau|numero)/;
+  const NICE = { chap: 'Chapitre', 'cha vote': 'Chapitre voté' };
+  // Fusionne « Nature » + « Libellé nature » en une seule colonne « 6185 - FRAIS DE ... »
+  function merge(table) {
+    let head = table[0].map(h => String(h).trim()), rows = table.slice(1);
+    const N = head.map(norm), keep = [], used = new Set();
+    head.forEach((h, i) => {
+      if (used.has(i) || DROP.test(N[i])) return;
+      if (N[i].startsWith('libelle ')) {
+        const base = N[i].slice(8);
+        const j = N.findIndex((x, k) => k !== i && !used.has(k) && !x.startsWith('libelle') && (x === base || base.startsWith(x) || x.startsWith(base)));
+        if (j >= 0 && !DROP.test(N[j])) { used.add(j); keep.push({ name: NICE[N[j]] || head[j], code: j, lab: i }); return; }
+        if (keep.some(k => k.lab === undefined && k.code !== undefined)) {}
+      }
+      const j = N.findIndex((x, k) => k !== i && x.startsWith('libelle ') && (x.slice(8) === N[i] || x.slice(8).startsWith(N[i]) || N[i].startsWith(x.slice(8))));
+      if (j >= 0 && !DROP.test(N[j]) && !N[i].startsWith('libelle')) { used.add(j); keep.push({ name: NICE[N[i]] || head[i], code: i, lab: j }); return; }
+      keep.push({ name: NICE[N[i]] || head[i], code: i, forceDim: CODECOL.test(N[i]) });
+    });
+    const merged = keep.some(k => k.lab !== undefined);
+    if (!merged && !keep.some(k => k.forceDim) && keep.length === head.length) return { table, force: new Set() };
+    const out = [keep.map(k => k.name)];
+    for (const r of rows) out.push(keep.map(k => {
+      if (k.lab === undefined) return r[k.code];
+      const c = String(r[k.code] ?? '').trim(), l = String(r[k.lab] ?? '').trim();
+      return c && l ? c + ' - ' + l : (l || c);
+    }));
+    return { table: out, force: new Set(keep.map((k, i) => (k.lab !== undefined || k.forceDim) ? i : -1).filter(i => i >= 0)) };
+  }
+
+  function build(table0) {
+    const mg = merge(table0), table = mg.table;
     const head = table[0].map(h => String(h).trim());
     const rows = table.slice(1).filter(r => r.length >= head.length - 1);
     const cols = head.map((name, i) => {
       const vals = rows.map(r => r[i]).filter(v => String(v ?? '').trim() !== '');
       const n = norm(name);
       const isYear = /^annee|^exercice|^an$/.test(n);
-      const numeric = !isYear && vals.length && vals.filter(v => !isNaN(num(v))).length / vals.length > 0.9;
+      const numeric = !isYear && !mg.force.has(i) && vals.length && vals.filter(v => !isNaN(num(v))).length / vals.length > 0.9;
       return { name, i, n, isYear, numeric, pct: /%|taux|pourcent/.test(name.toLowerCase()) };
     });
     const data = rows.map(r => cols.map(c => c.numeric ? (isNaN(num(r[c.i])) ? 0 : num(r[c.i])) : String(r[c.i] ?? '').trim()));
@@ -141,8 +173,9 @@ const E = (() => {
       const set = [...new Set(data.map(r => r[c.i]))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
       const kw = c.n.replace(/s$/, '').split(' ')[0];
       const values = set.map(v => {
-        const m = v.match(/^\s*(?:n\s*[°º]?\s*)?(\d+)/i);
+        const m = v.match(/^\s*(?:n\s*[°º]?\s*)?0*(\d+)/i);
         let label = norm(v.replace(/^\s*(?:n\s*[°º]?\s*)?\d+\s*[-–:]?\s*/i, ''));
+        if (/^pas d /.test(label)) label = '';
         if (label.replace(/s$/, '') === kw || label.length < 4) label = '';
         return { v, code: m ? m[1] : null, label, n: norm(v) };
       });
@@ -156,12 +189,16 @@ const E = (() => {
     [/\b(solde|soldes|disponible|disponibles|reste|restant|reliquat)\b/, ['disponible', 'solde']],
     [/\bmandat/, ['mandat']],
     [/\bpaye|\bpaie|\bpaiement/, ['mandat']],
-    [/\bengag/, ['engag']],
+    [/\bengag/, ['engag', 'encours']],
+    [/\ben ?cours\b/, ['encours']],
+    [/\brealise(?!r)|\bconsomme\b/, ['realise']],
+    [/\bbs\b|budget supplementaire/, ['bs']],
+    [/\breserve\b/, ['reserve']],
     [/\bbp\b|budget primitif/, ['bp']],
     [/\breport/, ['report']],
     [/\bdm\b|decision modificative/, ['dm']],
-    [/\bbudget(e|es|s)?\b(?! primitif)|credits? ouverts?|prevu/, ['budgete', 'budget']],
-    [/\btaux\b|%|pourcentage|realis|execut|consomm/, ['%rate']],
+    [/\bbudget(e|es|s)?\b(?! primitif| supplementaire)|credits? ouverts?|prevu/, ['budgete', 'budget']],
+    [/\btaux\b|%|pourcentage|realisation|execut|consommation/, ['%rate']],
   ];
 
   const DIM_KW = { direction: 'directions?|dir', pole: 'poles?', operation: 'operations?|op', nature: 'natures?|comptes?|articles?', section: 'sections?', sens: 'sens', chapitre: 'chapitres?', fonction: 'fonctions?', service: 'services?' };
@@ -174,6 +211,7 @@ const E = (() => {
     t = t.replace(/\bdeux mille trente\b/g, '2030').replace(/\bdeux mille vingt (?:et )?(un|deux|trois|quatre|cinq|six|sept|huit|neuf)\b/g, (m, u) => '202' + U[u]).replace(/\bdeux mille vingt\b/g, '2020');
     return t.replace(/\bdeux mille (\d)\b/g, '200$1').replace(/\bdeux mille (\d\d)\b/g, '20$1'); };
 
+  let RANK = /$^/;
   const STOP = new Set('de du des la le les l d un une en pour par dans sur au aux a et ou qui que quel quelle quels combien total montant annee annees exercice toutes tous tout avec mon ma mes notre nos sa son ses ce cet cette'.split(' '));
   const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
   const sim = (q, w) => q === w || (q.length >= 4 && w.length >= 4 && (w.startsWith(q) || q.startsWith(w) || w.slice(0, 5) === q.slice(0, 5))) || (q.length >= 5 && Math.abs(q.length - w.length) <= 1 && lev(q, w) <= 1);
@@ -204,12 +242,12 @@ const E = (() => {
       const f = byNum && byNum.length === 1 ? { pick: byNum[0].v } : fuzzy(opts, words);
       if (f && f.pick) return parse(M, prev.q + ' « ' + f.pick + ' »', prev.prev);
     }
-    const t = ' ' + spoken(norm(q)).replace(/\bnumero\b/g, 'n') + ' ';
+    const t = ' ' + spoken(norm(q)).replace(/\bnumero\b/g, 'n').replace(/\b0+(\d)/g, '$1') + ' ';
     const res = { q, prev, measures: [], filters: {}, years: [], group: null, compare: false, warnings: [], rate: false, ambiguous: null };
     const KWALL = M.dims.map(kwRe).join('|');
 
     // Classement : « l'opération la plus mandatée », « top 3 des directions », « les 5 pôles les moins engagés »
-    const RANK = /\b(?:(?:le|la|les) (?:plus|moins)|top|classement|class\w*|maximum|minimum|max|min|plus (?:gros|grand|forte?|eleve)\w*|moins (?:gros|grand|forte?|eleve)\w*|premiers?|premieres?|derniers?|dernieres?)\b/;
+    RANK = /\b(?:(?:le|la|les) (?:plus|moins)|top|classement|class\w*|maximum|minimum|max|min|plus (?:gros|grand|forte?|eleve)\w*|moins (?:gros|grand|forte?|eleve)\w*|premiers?|premieres?|derniers?|dernieres?)\b/;
     if (RANK.test(t)) {
       const asc = /\b(?:(?:le|la|les) moins|minimum|min|moins (?:gros|grand|forte?|eleve)\w*|derniers?|dernieres?)\b/.test(t);
       let rd = null, n = null;
@@ -232,7 +270,8 @@ const E = (() => {
     // Mesures
     for (const [re, keys] of SYN) if (re.test(t)) {
       if (keys[0] === '%rate') { res.rate = true; continue; }
-      const m = M.measures.find(c => !c.pct && keys.some(k => c.n.startsWith(k) || c.n === k));
+      let m = null;
+      for (const k of keys) { m = M.measures.find(c => !c.pct && (c.n.startsWith(k) || c.n === k)); if (m) { if (k !== keys[0] && keys[0] === 'engag') res.notes = [...(res.notes || []), `Pas de colonne « Engagé » dans ce fichier : réponse sur « ${m.name} » (engagé non encore mandaté).`]; break; } }
       if (m && !res.measures.includes(m)) res.measures.push(m);
     }
 
@@ -251,6 +290,7 @@ const E = (() => {
 
     // Filtres sur les axes
     const used = new Set(res.years);
+    let tw = t;
     for (const d of M.dims) {
       if (d.isYear || (res.rank && res.group === d)) continue;
       const picks = new Set();
@@ -272,10 +312,10 @@ const E = (() => {
         if (used.has(m[1])) continue;
         d.values.filter(v => v.code === m[1]).forEach(h => picks.add(h.v));
       }
-      // libellé écrit en toutes lettres : « alimentation », « fonctionnement »
-      for (const v of d.values) {
-        if (v.label && t.includes(' ' + v.label + ' ')) picks.add(v.v);
-        else if (d.values.length && !v.code && t.includes(' ' + v.n + ' ')) picks.add(v.v);
+      // libellé en toutes lettres après le mot-clé : « pôle cabinet du maire »
+      if (new RegExp('\\b(?:' + kr + ')\\b').test(t)) for (const v of d.values) {
+        const lab = v.label || (!v.code ? v.n : '');
+        if (lab && tw.includes(' ' + lab + ' ')) { picks.add(v.v); tw = tw.replace(' ' + lab + ' ', '  '); }
       }
       // nature : code comptable seul (« 6068 »)
       for (const m of t.matchAll(/\b(\d{3,6})\b/g)) {
@@ -293,12 +333,47 @@ const E = (() => {
         if (m && !/^(n |no )?\d/.test(m[1])) {
           const cut = m[1].split(new RegExp('\\b(?:en|pour|par|dans|sur|entre|avec|et|ou|20\\d\\d|annee|exercice|' + KWALL + '|solde|disponible|mandat\\w*|engag\\w*|bp|budget\\w*|report\\w*|dm|taux)\\b'))[0];
           const f = fuzzy(d.values, sig(cut));
+          if (f) for (const w of cut.split(' ').filter(Boolean)) tw = tw.replace(new RegExp(' ' + w + ' '), '  ');
           if (f && f.pick) picks.add(f.pick);
           else if (f && f.options) res.ambiguous = res.ambiguous || { dim: d.name, kw: d.kw, options: f.options };
         }
       }
       if (picks.size && !(all && res.group === d)) res.filters[d.name] = [...picks];
       else if (!picks.size && all) res.filters[d.name] = null; // « toutes directions » : pas de filtre
+    }
+
+    // Libellé cité sans mot-clé (« alimentation », « cabinet du maire ») : on garde l'axe le plus large
+    const free = M.dims.filter(d => !d.isYear && res.filters[d.name] === undefined && res.group !== d);
+    const hits = new Map();
+    for (const d of free) for (const v of d.values) {
+      const lab = v.label || (!v.code ? v.n : '');
+      if (lab && tw.includes(' ' + lab + ' ')) { if (!hits.has(lab)) hits.set(lab, []); hits.get(lab).push({ d, v }); }
+    }
+    for (const [lab, hs] of [...hits.entries()].sort((a, b) => b[0].length - a[0].length)) {
+      if (!tw.includes(' ' + lab + ' ')) continue;
+      const rowsOf = d => M.data.filter(r => hs.some(h => h.d === d && r[d.i] === h.v.v)).length;
+      const best = [...new Set(hs.map(h => h.d))].sort((a, b) => rowsOf(b) - rowsOf(a))[0];
+      res.filters[best.name] = [...new Set([...(res.filters[best.name] || []), ...hs.filter(h => h.d === best).map(h => h.v.v)])];
+      tw = tw.replace(' ' + lab + ' ', '  ');
+    }
+    // Mots restants proches d'un libellé (« frais de colloques », « médiatèque »)
+    if (!res.ambiguous) {
+      const isKw = w => M.dims.some(d => new RegExp('^(?:' + kwRe(d) + ')$').test(w)) || SYN.some(([re]) => re.test(' ' + w + ' ')) || RANK.test(' ' + w + ' ') || /^(quel\w*|combien|montant|total|plus|moins|top|depenses?|recettes?|par|annee|toutes?|tous|euros?|est|sont|a|ont|fait|on|avons|ai)$/.test(w);
+      const left = sig(tw).filter(w => w.length >= 4 && !isKw(w));
+      if (left.length) {
+        const cand = [];
+        for (const d of M.dims.filter(d => !d.isYear && res.filters[d.name] === undefined && res.group !== d && d.values.some(v => v.label))) {
+          const f = fuzzy(d.values, left);
+          if (f) {
+            const strong = (f.pick ? [f.pick] : f.options).every(v => { const lw = sig(norm(v)); return left.filter(q => lw.some(w => sim(q, w))).length >= Math.min(2, left.length) || left.some(q => q.length >= 7 && lw.some(w => sim(q, w))); });
+            if (strong) cand.push({ d, f, n: M.data.filter(r => (f.pick ? [f.pick] : f.options).includes(r[d.i])).length });
+          }
+        }
+        cand.sort((a, b) => b.n - a.n);
+        const c = cand.find(x => x.f.pick) && (!cand[0].f.options || cand[0].f.pick) ? cand.find(x => x.f.pick) : cand[0];
+        if (c && c.f.pick) res.filters[c.d.name] = [c.f.pick];
+        else if (c) res.ambiguous = { dim: c.d.name, kw: c.d.kw, options: c.f.options };
+      }
     }
 
     // Suite de la question précédente (« la même opération », « et pour 2025 ? »)
@@ -321,8 +396,10 @@ const E = (() => {
     if (res.rank && !res.measures.length && !res.rate) res.measures = [M.measures.find(c => c.n.startsWith('mandat')) || M.measures[0]];
     if (res.rank) res.compare = false;
     if (!res.measures.length) {
-      res.measures = res.rate ? M.measures.filter(c => /^(budgete|engag|mandat)/.test(c.n))
-        : M.measures.filter(c => !c.pct);
+      const pref = ['bp', 'budgete', 'engage', 'mandate', 'realise', 'encours', 'disponible'];
+      const main = pref.map(k => M.measures.find(c => c.n === k || (c.n.startsWith(k) && !c.pct))).filter(Boolean);
+      res.measures = res.rate ? M.measures.filter(c => /^(budgete|engag|mandat|realise)/.test(c.n))
+        : (main.length >= 2 ? [...new Set(main)] : M.measures.filter(c => !c.pct));
       res.allMeasures = !res.rate;
     }
     return res;
@@ -341,10 +418,11 @@ const E = (() => {
     };
     const col = s => M.measures.find(c => c.n.startsWith(s));
     const rate = rs => {
-      const b = col('budgete') || col('bp'), e = col('engag'), m = col('mandat');
-      if (!b || !m) return null;
+      const b = col('budgete') || col('bp'), e = col('engag'), m = col('mandat'), re = M.measures.find(c => c.n === 'realise');
+      if (!b || !(m || re)) return null;
       const B = rs.reduce((a, r) => a + r[b.i], 0);
-      return B ? rs.reduce((a, r) => a + (e ? r[e.i] : 0) + r[m.i], 0) / B : null;
+      if (!B) return null;
+      return re ? rs.reduce((a, r) => a + r[re.i], 0) / B : rs.reduce((a, r) => a + (e ? r[e.i] : 0) + r[m.i], 0) / B;
     };
     const out = { rows, total: sum(rows) };
     const by = (c, rs) => {
@@ -385,6 +463,10 @@ const eur = v => v.toLocaleString('fr-FR', {maximumFractionDigits: 2}) + ' €';
 const pct = v => v == null ? '–' : (v * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1}) + ' %';
 const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}} };
 let M, prev = null, history = [];
+const idb = (mode, fn) => new Promise((ok, ko) => { try { const o = indexedDB.open('assistant-budget', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => ko(o.error); o.onsuccess = () => { const tx = o.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => ko(tx.error); }; } catch (e) { ko(e); } });
+const dbSet = (k, v) => idb('readwrite', st => st.put(v, k)).then(() => true, () => store.set(k, v));
+const dbGet = k => idb('readonly', st => st.get(k)).then(v => v ?? store.get(k), () => store.get(k));
+const dbDel = k => { try { localStorage.removeItem(k); } catch {} return idb('readwrite', st => st.delete(k)).catch(() => {}); };
 
 function load(text, label, save) {
   const t = E.parseCSV(text);
@@ -392,7 +474,7 @@ function load(text, label, save) {
   M = E.build(t);
   if (!M.measures.length) throw new Error('Aucune colonne chiffrée trouvée');
   const when = new Date().toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'});
-  if (save) { const ok = store.set('cb-data', text) && store.set('cb-label', label + ' · importé le ' + when); if (!ok) label += ' (non mémorisé sur cet appareil)'; else label += ' · importé le ' + when; }
+  if (save) { label += ' · importé le ' + when; const lab = label; Promise.all([dbSet('cb-data', text), dbSet('cb-label', lab)]).then(r => { if (!r.every(Boolean)) $('src').textContent = lab + ' (non mémorisé sur cet appareil)'; }); }
   $('src').textContent = label;
   const yc = M.cols.find(c => c.isYear);
   const years = yc ? [...new Set(M.data.map(r => r[yc.i]))].sort().join(', ') : '–';
@@ -447,6 +529,7 @@ function ask(q) {
   ].filter(Boolean);
   let h = `<p class="q">${esc(q)}</p><p class="said">${esc(speech(P, R))}</p><div class="tags">${tags.map(([k, v]) => `<span>${esc(k)} : <b>${esc(v)}</b></span>`).join('')}</div>`;
   h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
+  h += (P.notes || []).map(w => `<p class="note">${esc(w)}</p>`).join('');
   if (!R.rows.length) h += `<p class="warn">Aucune ligne ne correspond à ces critères.</p>`;
   else if (R.cmp) {
     const {y1, y2, a, b} = R.cmp, m = P.measures[0];
@@ -470,7 +553,7 @@ function ask(q) {
       if (cols.length < P.measures.length) h += `<p class="note">Tableau limité aux trois premières mesures. Nommez une mesure pour la voir seule.</p>`;
     }
   }
-  if (P.rate) h += `<p class="note">Taux calculé comme dans votre fichier : (Engagé + Mandaté) ÷ Budgété.</p>`;
+  if (P.rate) h += `<p class="note">Taux calculé comme dans votre fichier : ${M.measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété'}.</p>`;
   if (R.rows.length) {
     const show = M.cols.filter(c => !c.pct && (!c.numeric || P.measures.includes(c)));
     h += `<details><summary>Voir les ${R.rows.length} ligne${R.rows.length > 1 ? 's' : ''} utilisée${R.rows.length > 1 ? 's' : ''}</summary><div class="scroll"><table><thead><tr>${show.map(c => `<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${R.rows.slice(0, 300).map(r => `<tr>${show.map(c => `<td>${esc(c.numeric ? eur(r[c.i]) : r[c.i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
@@ -482,9 +565,9 @@ function ask(q) {
 
 const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleString('fr-FR') + ' euros';
 const sayVal = v => String(v).replace(/\s+-\s+/g, ' ').replace(/N°\s*/g, 'numéro ');
-const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.name;
+const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.n === 'realise' ? 'le réalisé' : m.n === 'encours' ? "l'encours" : m.n === 'bs' ? 'le BS' : m.name;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'] };
+const ART1 = { direction: ['la direction', 'directions'], operation: ["l'opération", 'opérations'], pole: ['le pôle', 'pôles'], nature: ['la nature', 'natures'], service: ['le service', 'services'], fonction: ['la fonction', 'fonctions'], chapitre: ['le chapitre', 'chapitres'], gestionnaire: ['le gestionnaire', 'gestionnaires'], departement: ['le département', 'départements'], antenne: ["l'antenne", 'antennes'] };
 const shortName = v => String(v).replace(/^\s*(?:N\s*[°º]?\s*)?\d+\s*[-–:]\s*/i, '');
 function stopSpeech(P) {
   if (P.ambiguous) {
@@ -495,11 +578,11 @@ function stopSpeech(P) {
   return null;
 }
 function speech(P, R) {
-  const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'], sen: ['en', 'en'], sens: ['en', 'en'] };
+  const ART = { direction: ['de la direction', 'des directions'], operation: ["de l'opération", 'des opérations'], pole: ['du pôle', 'des pôles'], nature: ['en nature', 'en natures'], section: ['en', 'en'], sen: ['en', 'en'], sens: ['en', 'en'], service: ['du service', 'des services'], fonction: ['de la fonction', 'des fonctions'], chapitre: ['du chapitre', 'des chapitres'], gestionnaire: ['du gestionnaire', 'des gestionnaires'], departement: ['du département', 'des départements'], antenne: ["de l'antenne", 'des antennes'] };
   const say1 = (k, vals) => {
     const d = M.dims.find(x => x.name === k), a = ART[d.kw], vs = d.values.filter(v => vals.includes(v.v));
     const txt = vs.map(v => v.code && !v.label ? v.code : v.label && d.kw !== 'nature' ? v.v.replace(/^.*?-\s*/, '').toLowerCase() : sayVal(v.v).toLowerCase());
-    return (a ? a[vs.length > 1 ? 1 : 0] : k.toLowerCase()) + ' ' + txt.join(' et ');
+    return ((a ? a[vs.length > 1 ? 1 : 0] : k.toLowerCase()) + ' ' + txt.join(' et ')).replace(/\b(\p{L}+) \1\b/giu, '$1');
   };
   const ctx = [...Object.entries(P.filters).map(([k, v]) => say1(k, v)), P.compare ? '' : (P.years.length ? 'en ' + P.years.join(' et ') : 'toutes années confondues')].filter(Boolean).join(' ');
   const warn = P.warnings.map(w => w.split('. Valeurs')[0].replace(/^(\S+) « (.+?) ».*/, "Je n'ai pas reconnu $1 $2.")).join(' ');
@@ -516,13 +599,14 @@ function speech(P, R) {
   } else if (R.groups) {
     const m = P.rate ? null : main[0], val = g => m ? sayNum(g[m.name]) : (g.__rate == null ? 'non calculable' : Math.round(g.__rate * 100) + ' pour cent');
     const gs = R.groups.slice(0, 6);
-    out = `${cap(m ? mName(m) : 'le taux de réalisation')} par ${P.group.name.toLowerCase().replace(/s$/, '')}${ctx ? ' ' + ctx : ''} : ${gs.map(g => { const dv = P.group.isYear ? null : M.dims.find(x => x.name === P.group.name).values.find(v => v.v === g.key); return (dv && dv.code && !dv.label ? (P.group.n.startsWith('operation') ? 'opération' : P.group.n.startsWith('pole') ? 'pôle' : P.group.n.startsWith('direction') ? 'direction' : P.group.name.toLowerCase()) + ' ' + dv.code : sayVal(g.key)) + ', ' + val(g); }).join(' ; ')}${R.groups.length > 6 ? `. Les ${R.groups.length - 6} autres sont à l'écran` : ''}.`;
+    out = `${cap(m ? mName(m) : 'le taux de réalisation')} par ${P.group.name.toLowerCase().replace(/s$/, '')}${ctx ? ' ' + ctx : ''} : ${gs.map(g => { const dv = P.group.isYear ? null : M.dims.find(x => x.name === P.group.name).values.find(v => v.v === g.key); return (dv && dv.code && !dv.label ? (P.group.n.startsWith('operation') ? 'opération' : P.group.n.startsWith('pole') ? 'pôle' : P.group.n.startsWith('direction') ? 'direction' : P.group.name.toLowerCase()) + ' ' + dv.code : sayVal(g.key).toLowerCase()) + ', ' + val(g); }).join(' ; ')}${R.groups.length > 6 ? `. Les ${R.groups.length - 6} autres sont à l'écran` : ''}.`;
   } else {
     const t = R.total;
     out = main.length === 1 && !P.rate ? `${cap(mName(main[0]))}${ctx ? ' ' + ctx : ''} est de ${sayNum(t[main[0].name])}.`
       : `${ctx ? cap(ctx) + ' : ' : ''}${main.map(m => mName(m) + ', ' + sayNum(t[m.name])).join(' ; ')}${P.rate && t.__rate != null ? ' ; taux de réalisation, ' + Math.round(t.__rate * 100) + ' pour cent' : ''}.`;
   }
-  return (warn + ' ' + out).trim();
+  const note = (P.notes || []).length ? "Pas de colonne engagé : je donne l'encours. " : '';
+  return (warn + ' ' + note + out).trim();
 }
 const TTS = window.speechSynthesis;
 function talk(text) {
@@ -568,7 +652,7 @@ $('file').addEventListener('change', async e => {
   try { load(await readFile(f), f.name, true); } catch (err) { $('src').textContent = 'Erreur : ' + err.message; }
   e.target.value = '';
 });
-$('demo').addEventListener('click', () => { try { localStorage.removeItem('cb-data'); } catch {} load(SAMPLE, 'Exemple : votre fichier anonymisé (49 lignes)', false); });
+$('demo').addEventListener('click', () => { dbDel('cb-data'); load(SAMPLE, 'Exemple : fichier anonymisé (49 lignes)', false); });
 $('url').value = store.get('cb-url') || '';
 $('get').addEventListener('click', async () => {
   const u = $('url').value.trim(); if (!u) return; store.set('cb-url', u);
@@ -578,9 +662,8 @@ $('get').addEventListener('click', async () => {
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-const saved = store.get('cb-data');
-try { saved ? load(saved, store.get('cb-label') || 'Données importées', false) : load(SAMPLE, 'Exemple : votre fichier anonymisé (49 lignes)', false); }
-catch { load(SAMPLE, 'Exemple : votre fichier anonymisé (49 lignes)', false); }
+load(SAMPLE, 'Exemple : fichier anonymisé (49 lignes)', false);
+Promise.all([dbGet('cb-data'), dbGet('cb-label')]).then(([saved, lab]) => { if (saved) try { load(saved, lab || 'Données importées', false); } catch {} });
 }
 </script>
 </body>
