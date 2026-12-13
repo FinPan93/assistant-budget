@@ -17,19 +17,24 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0c);--ink:light-dark(#0b0b0c,#f4f4f5);--mute:light-dark(#6b6f76,#9a9ea6);--rule:light-dark(#e4e5e7,#26282c);--mint:#b8f5d0;--on-mint:#0b0b0c;--btn:light-dark(#0b0b0c,#f4f4f5);--on-btn:light-dark(#ffffff,#0b0b0c);--neg:light-dark(#c4320a,#ff8a6b);--soft:light-dark(#f3f4f5,#17181b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;touch-action:manipulation}
 button:focus-visible,input:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid var(--mint);outline-offset:2px}
 .app{max-width:640px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
 header{position:sticky;top:0;background:var(--bg);z-index:5;padding-top:env(safe-area-inset-top)}
-.tabs{display:flex;gap:20px;padding:10px 20px 0;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:none;font:500 15px "Space Grotesk",sans-serif;color:var(--mute);padding:10px 0 11px;min-height:44px;border-bottom:3px solid transparent}
-.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
-.tabs .add{color:var(--ink)}
-.src{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:6px 20px;font-size:12.5px;color:var(--mute)}
-.src button{text-decoration:underline;text-underline-offset:3px;color:var(--ink);min-height:36px;font-size:13px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px 0 20px}
+.hd b{font:700 20px "Space Grotesk",sans-serif;letter-spacing:-.01em}
+.gear{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--rule);font:600 14px Inter}
+.gear svg{width:20px;height:20px}
+.seg{display:flex;gap:8px;padding:10px 14px 4px 20px;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);font:600 15px "Space Grotesk",sans-serif}
+.seg button.on{background:var(--btn);color:var(--on-btn)}
+.seg button:active{transform:scale(.97)}
+.seg .add{border-style:dashed;color:var(--mute);border-color:var(--mute)}
+.src{padding:4px 20px 8px;margin:0;font-size:12.5px;color:var(--mute);border-bottom:1px solid var(--rule)}
 main{flex:1;padding:6px 0 220px}
 .intro{padding:18px 20px 0}
 .intro h1{font:700 clamp(32px,9vw,44px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
@@ -103,27 +108,42 @@ form.type input{flex:1;font:16px Inter;padding:12px 14px;border:1.5px solid var(
 form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;padding:0 18px;font-weight:600}
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
-.sheet>div{background:var(--bg);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
-.sheet h2{font:700 24px/1.1 "Space Grotesk",sans-serif;margin:0 0 12px}
-.sheet label.f{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
-.sheet input[type=text],.sheet input[type=url]{width:100%;font:16px Inter;padding:12px 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}
+.sheet>div{background:var(--bg);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet h2{font:700 26px/1.1 "Space Grotesk",sans-serif;margin:0 0 4px}
+.sheet h3{font:700 16px "Space Grotesk",sans-serif;margin:22px 0 8px}
+.trow{border:1.5px solid var(--rule);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.trow.on{border-color:var(--ink)}
+.trow b{font:700 17px "Space Grotesk",sans-serif}
+.trow p{margin:2px 0 10px;font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button,.acts label{font-size:13.5px;font-weight:600;border:1.5px solid var(--ink);border-radius:999px;padding:0 14px;min-height:40px;display:inline-flex;align-items:center;cursor:pointer}
+.acts .del{border-color:var(--neg);color:var(--neg)}
+.acts input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.trow input[type=text]{width:100%;font:16px Inter;padding:10px 12px;border:1.5px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);margin:6px 0 8px}
+.big-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;border-radius:16px;background:var(--btn);color:var(--on-btn);font:700 16px "Space Grotesk",sans-serif;cursor:pointer;margin-top:6px}
+.big-btn input{position:absolute;opacity:0;width:1px;height:1px}
+.step{font-size:13px;color:var(--mute);margin:12px 0 6px}
+.add-box input[type=text],.sheet input[type=url]{width:100%;font:16px Inter;padding:12px 14px;border:1.5px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}
 .sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.sug button{font-size:13px;border:1px solid var(--rule);border-radius:999px;padding:6px 12px;min-height:36px}
-.pickf{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;height:56px;border-radius:16px;background:var(--btn);color:var(--on-btn);font:700 16px "Space Grotesk",sans-serif;cursor:pointer}
-.pickf input{position:absolute;opacity:0;width:1px;height:1px}
-.sbtn{display:block;width:100%;margin-top:10px;min-height:48px;border-radius:14px;border:1.5px solid var(--ink);font-weight:600}
-.sbtn.del{border-color:var(--neg);color:var(--neg)}
-.sbtn.x{border:0;color:var(--mute);font-weight:500}
-.msg{font-size:13.5px;color:var(--mute);margin:10px 0 0}
-.help{font-size:13.5px;color:var(--mute)}
+.sug button{font-size:13.5px;border:1px solid var(--rule);border-radius:999px;padding:0 12px;min-height:38px}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--rule);cursor:pointer}
+.sw input{width:48px;height:28px;appearance:none;-webkit-appearance:none;background:var(--rule);border-radius:999px;position:relative;cursor:pointer;flex:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--btn)}
+.sw input:checked::after{left:23px;background:var(--bg)}
+.msg{font-size:13.5px;color:var(--mute);margin:8px 0 0}
+.msg.err{color:var(--neg)}
+.help{font-size:13.5px;color:var(--mute);margin:18px 0 0}
 .help p{margin:8px 0}
+.close{display:block;width:100%;margin-top:18px;min-height:48px;border-radius:14px;border:1.5px solid var(--ink);font-weight:600}
 </style>
 </head>
 <body>
 <div class="app">
 <header>
-<nav class="tabs" id="tabs" aria-label="Tableaux"></nav>
-<div class="src"><span id="src">Chargement…</span><button type="button" id="manage">Gérer</button></div>
+<div class="hd"><b>Assistant budgétaire</b><button type="button" class="gear" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>Réglages</button></div>
+<nav class="seg" id="tabs" aria-label="Choisir le tableau"></nav>
+<p class="src" id="src">Chargement…</p>
 </header>
 <main id="main">
 <div id="cur"></div>
@@ -141,24 +161,33 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 </div></div>
 
 <div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sh">
-<h2 id="sh">Ajouter un tableau</h2>
-<label class="f" for="tname">Nom de l'onglet</label>
-<input type="text" id="tname" placeholder="Budget">
+<h2 id="sh">Réglages</h2>
+<div id="listBox"><h3>Mes tableaux</h3>
+<div id="tlist"></div></div>
+<button type="button" class="big-btn" id="addOpen">+ Ajouter un tableau</button>
+<div class="add-box" id="addBox" hidden>
+<p class="step">1. Donnez-lui un nom</p>
+<input type="text" id="tname" placeholder="Ex. : Subventions" aria-label="Nom du tableau">
 <div class="sug" id="sug"><button type="button">Budget</button><button type="button">Subventions</button><button type="button">Masse salariale</button></div>
-<label class="pickf" id="pickl">Choisir le fichier CSV ou Excel<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label>
-<p class="msg" id="smsg"></p>
-<div id="manageBox">
-<label class="f" for="url">Mise à jour depuis une adresse (intranet)</label>
-<input type="url" id="url" placeholder="https://intranet/…/budget.csv">
-<button type="button" class="sbtn" id="get">Recharger depuis cette adresse</button>
-<button type="button" class="sbtn del" id="del">Supprimer cet onglet</button>
+<p class="step">2. Choisissez le fichier exporté (CSV ou Excel)</p>
+<label class="big-btn">Choisir le fichier<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label>
+<p class="msg">Le fichier reste sur ce téléphone. Rien n'est envoyé sur Internet.</p>
 </div>
+<p class="msg" id="smsg" aria-live="polite"></p>
+<div id="setBox"><h3>Voix</h3>
+<label class="sw">Lire les réponses à voix haute<input type="checkbox" id="voiceC"></label>
+<details class="help"><summary>Mise à jour depuis l'intranet (avancé)</summary>
+<p>Si le fichier est publié à une adresse fixe sur l'intranet, collez-la ici. Le tableau affiché sera rechargé depuis cette adresse.</p>
+<input type="url" id="url" placeholder="https://intranet/…/budget.csv" aria-label="Adresse du fichier">
+<button type="button" class="close" id="get">Recharger le tableau affiché</button>
+</details>
 <details class="help"><summary>Comment poser les questions</summary>
 <p>Citez une mesure (solde ou disponible, mandaté, réalisé, engagé, BP, budgété, taux de réalisation) puis des filtres : une année, « direction 21 », « pôle illuminations », « opération fête du personnel », « nature 6185 », « chapitre 011 ».</p>
 <p>Ajoutez « par direction », « par pôle », « par opération » pour un détail, « la plus mandatée » ou « top 3 » pour un classement, deux années avec « différence » pour une comparaison. « Et par pôle ? » reprend la question précédente.</p>
-<p>Pour changer de tableau à la voix, commencez par son nom : « Subventions, montant versé à l'association X ».</p>
+<p>Pour changer de tableau à la voix, commencez par son nom : « Subventions, versé par association ».</p>
 </details>
-<button type="button" class="sbtn x" id="close">Fermer</button>
+</div>
+<button type="button" class="close" id="close">Fermer</button>
 </div></div>
 
 <script>
@@ -623,16 +652,19 @@ function model(t) { if (!cache.has(t.id)) { const m = E.build(E.parseCSV(t.text)
 function saveTables() { return dbSet('tables', tables.filter(t => !t.demo)).then(() => dbSet('active', active)); }
 
 function renderTabs() {
-  $('tabs').innerHTML = tables.map(t => `<button type="button" data-id="${esc(t.id)}" class="${t.id === active ? 'on' : ''}">${esc(t.name)}</button>`).join('') + `<button type="button" class="add" id="addT">+ Ajouter</button>`;
+  const onlyDemo = tables.every(t => t.demo);
+  $('tabs').innerHTML = tables.map(t => `<button type="button" data-id="${esc(t.id)}" class="${t.id === active ? 'on' : ''}" aria-pressed="${t.id === active}">${esc(t.name)}</button>`).join('') + `<button type="button" class="add" data-add="1">${onlyDemo ? '+ Mon fichier' : '+ Tableau'}</button>`;
 }
 function select(id, quiet) {
   const t = tables.find(x => x.id === id) || tables[0]; active = t.id;
+  for (const b of $('tabs').querySelectorAll('[data-id]')) { const on = b.dataset.id === active; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   try { M = model(t); } catch (e) { $('src').textContent = 'Fichier illisible : ' + e.message; return; }
-  prev = null; renderTabs();
-  $('src').textContent = `${t.demo ? 'Exemple anonymisé' : t.file}${t.date ? ' · importé le ' + t.date : ''} · ${M.data.length} lignes`;
+  prev = null;
+  if (!$('tabs').querySelector(`[data-id="${CSS.escape(active)}"]`)) renderTabs();
+  $('src').textContent = t.demo ? `Exemple anonymisé · ${M.data.length} lignes` : `${t.file} · ${M.data.length} lignes${t.date ? ' · importé le ' + t.date : ''}`;
   if (!quiet) { $('cur').innerHTML = intro(); $('hist').innerHTML = ''; }
   if (!t.demo) dbSet('active', active);
-  document.querySelector('.tabs .on')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
+  $('tabs').querySelector('.on')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
 }
 
 function examples() {
@@ -754,7 +786,10 @@ function talk(text) {
   if (v) u.voice = v;
   TTS.speak(u);
 }
-$('voiceT').addEventListener('click', () => { voiceOn = !voiceOn; store.set('cb-voice', voiceOn ? '1' : '0'); voiceLabel(); if (!voiceOn && TTS) TTS.cancel(); });
+const setVoice = on => { voiceOn = on; store.set('cb-voice', on ? '1' : '0'); voiceLabel(); $('voiceC').checked = on; if (!on && TTS) TTS.cancel(); };
+$('voiceT').addEventListener('click', () => setVoice(!voiceOn));
+$('voiceC').addEventListener('change', e => setVoice(e.target.checked));
+$('voiceC').checked = voiceOn;
 $('rep').addEventListener('click', () => { if (!lastSaid) return; const was = voiceOn; voiceOn = true; talk(lastSaid); voiceOn = was; });
 voiceLabel();
 
@@ -803,79 +838,101 @@ $('main').addEventListener('click', e => {
   else if (b.dataset.q) ask(b.dataset.q);
 });
 
-/* Onglets et fichiers */
-let sheetMode = 'add';
-function openSheet(mode) {
-  sheetMode = mode; const t = tables.find(x => x.id === active);
-  $('sh').textContent = mode === 'add' ? 'Ajouter un tableau' : 'Gérer « ' + t.name + ' »';
-  $('tname').value = mode === 'add' ? '' : (t.demo ? '' : t.name);
-  $('pickl').firstChild.textContent = mode === 'add' ? 'Choisir le fichier CSV ou Excel' : 'Remplacer par un nouveau fichier';
-  $('manageBox').hidden = mode === 'add' || t.demo;
-  $('url').value = (t && t.url) || '';
-  $('smsg').textContent = mode === 'add' ? 'Le fichier reste sur ce téléphone. Rien n\'est envoyé sur Internet.' : (t.demo ? 'Ceci est l\'exemple. Ajoutez votre propre fichier avec « + Ajouter ».' : `${t.file} · ${M.data.length} lignes`);
-  $('sheet').hidden = false;
+/* Onglets et réglages */
+let target = null; // tableau dont on remplace le fichier
+const msg = (t, err) => { $('smsg').textContent = t || ''; $('smsg').className = 'msg' + (err ? ' err' : ''); };
+function renderList() {
+  $('tlist').innerHTML = tables.map(t => {
+    let n = ''; try { n = model(t).data.length + ' lignes'; } catch {}
+    return t.demo
+      ? `<div class="trow"><b>Exemple</b><p>Données anonymisées pour essayer. Il disparaît quand vous ajoutez votre fichier.</p></div>`
+      : `<div class="trow ${t.id === active ? 'on' : ''}" data-id="${esc(t.id)}"><b class="nm">${esc(t.name)}</b><p>${esc(t.file)} · ${n}${t.date ? ' · importé le ' + esc(t.date) : ''}</p><div class="acts"><button type="button" data-act="ren">Renommer</button><label>Nouveau fichier<input type="file" data-act="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label><button type="button" class="del" data-act="del">Supprimer</button></div></div>`;
+  }).join('');
 }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'addT') openSheet('add'); else select(b.dataset.id); });
-$('manage').addEventListener('click', () => openSheet('manage'));
-$('close').addEventListener('click', () => { $('sheet').hidden = true; });
-$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
+function openSheet(add) {
+  renderList(); msg('');
+  $('addBox').hidden = !add; $('addOpen').hidden = add; $('listBox').hidden = add; $('setBox').hidden = add;
+  $('sh').textContent = add ? 'Ajouter un tableau' : 'Réglages'; $('close').textContent = add ? 'Annuler' : 'Fermer';
+  const t = tables.find(x => x.id === active); $('url').value = (t && t.url) || '';
+  $('sheet').hidden = false;
+  if (add) { $('tname').value = ''; setTimeout(() => $('tname').focus(), 50); }
+}
+const closeSheet = () => { $('sheet').hidden = true; };
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.add) openSheet(true); else if (b.dataset.id !== active) select(b.dataset.id); });
+$('gear').addEventListener('click', () => openSheet(false));
+$('close').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+$('addOpen').addEventListener('click', () => openSheet(true));
 $('sug').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('tname').value = b.textContent; });
-$('tname').addEventListener('change', () => {
-  if (sheetMode !== 'manage') return; const t = tables.find(x => x.id === active); const n = $('tname').value.trim();
-  if (t && !t.demo && n) { t.name = n; saveTables(); renderTabs(); }
+
+$('tlist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const row = b.closest('.trow'), t = tables.find(x => x.id === row.dataset.id); if (!t) return;
+  if (b.dataset.act === 'ren') {
+    const nm = row.querySelector('.nm');
+    if (row.querySelector('input[type=text]')) return;
+    nm.outerHTML = `<input type="text" value="${esc(t.name)}" aria-label="Nouveau nom"><div class="acts" style="margin-bottom:8px"><button type="button" data-act="ok">Valider</button></div>`;
+    row.querySelector('input[type=text]').focus();
+  } else if (b.dataset.act === 'ok') {
+    const v = row.querySelector('input[type=text]').value.trim(); if (v) t.name = v;
+    saveTables(); renderTabs(); renderList(); msg('Tableau renommé.');
+  } else if (b.dataset.act === 'del') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirmer la suppression'; return; }
+    tables = tables.filter(x => x !== t); cache.delete(t.id);
+    if (!tables.length) tables = [DEMO];
+    saveTables(); renderTabs(); select(active === t.id ? tables[0].id : active); renderList(); msg('Tableau supprimé.');
+  }
+});
+$('tlist').addEventListener('change', async e => {
+  const inp = e.target.closest('input[data-act=file]'); if (!inp || !inp.files[0]) return;
+  const t = tables.find(x => x.id === inp.closest('.trow').dataset.id), f = inp.files[0];
+  try { store1(t, await readFile(f), f.name); msg('Fichier remplacé.'); renderList(); } catch (err) { msg('Erreur : ' + err.message, true); }
+  inp.value = '';
 });
 
 async function readFile(file) {
   const buf = await file.arrayBuffer();
   if (/\.xlsx?$/i.test(file.name)) {
-    $('smsg').textContent = 'Ouverture du fichier Excel…';
+    msg('Ouverture du fichier Excel…');
     if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => ko(new Error('lecture Excel indisponible hors ligne, enregistrez le fichier en CSV')); document.head.append(s); });
     const wb = XLSX.read(buf, {type: 'array'});
     return XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], {FS: ';'});
   }
   return E.decode(buf);
 }
-function upsert(text, file, url) {
-  const date = new Date().toLocaleDateString('fr-FR');
+// Enregistre un fichier dans un tableau existant (t) ou nouveau (t = null)
+function store1(t, text, file, url) {
   const tmp = E.build(E.parseCSV(text)); if (!tmp.measures.length) throw new Error('aucune colonne chiffrée trouvée');
-  let t = sheetMode === 'manage' ? tables.find(x => x.id === active) : null;
-  if (t && t.demo) t = null;
-  if (t) { Object.assign(t, { text, file, date }); if (url) t.url = url; }
+  const date = new Date().toLocaleDateString('fr-FR');
+  if (t && !t.demo) { Object.assign(t, { text, file, date }); if (url) t.url = url; }
   else {
     const name = $('tname').value.trim() || ['Budget', 'Subventions', 'Masse salariale'].find(n => !tables.some(x => x.name === n)) || 'Tableau ' + (tables.length + 1);
     t = { id: 't' + Date.now(), name, file, date, text, url };
     tables = tables.filter(x => !x.demo); tables.push(t);
   }
-  cache.delete(t.id); cache.set(t.id, tmp);
+  cache.set(t.id, tmp);
   saveTables().then(ok => { if (!ok) live('Non mémorisé sur cet appareil'); });
-  $('sheet').hidden = true; select(t.id);
+  renderTabs(); select(t.id);
+  return t;
 }
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { upsert(await readFile(f), f.name); } catch (err) { $('smsg').textContent = 'Erreur : ' + err.message; }
+  try { const t = store1(null, await readFile(f), f.name); closeSheet(); live('Tableau « ' + t.name + ' » ajouté'); } catch (err) { msg('Erreur : ' + err.message, true); }
   e.target.value = '';
 });
 $('get').addEventListener('click', async () => {
   const u = $('url').value.trim(); if (!u) return;
-  $('smsg').textContent = 'Téléchargement…';
-  try { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status); upsert(E.decode(await r.arrayBuffer()), u.split('/').pop(), u); }
-  catch (err) { $('smsg').textContent = 'Mise à jour impossible depuis cette adresse (' + err.message + ').'; }
-});
-$('del').addEventListener('click', () => {
-  const t = tables.find(x => x.id === active); if (!t || t.demo) return;
-  if ($('del').dataset.sure !== '1') { $('del').dataset.sure = '1'; $('del').textContent = 'Touchez encore pour confirmer'; return; }
-  $('del').dataset.sure = ''; $('del').textContent = 'Supprimer cet onglet';
-  tables = tables.filter(x => x !== t); cache.delete(t.id);
-  if (!tables.length) tables = [DEMO];
-  saveTables(); $('sheet').hidden = true; select(tables[0].id);
+  msg('Téléchargement…');
+  try { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status); store1(tables.find(x => x.id === active), E.decode(await r.arrayBuffer()), u.split('/').pop(), u); renderList(); msg('Tableau rechargé.'); }
+  catch (err) { msg('Mise à jour impossible depuis cette adresse (' + err.message + ').', true); }
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-tables = [DEMO]; select('demo');
+tables = [DEMO]; renderTabs(); select('demo');
 Promise.all([dbGet('tables'), dbGet('active'), dbGet('cb-data'), dbGet('cb-label')]).then(([ts, act, old, oldLab]) => {
   if (typeof ts === 'string') try { ts = JSON.parse(ts); } catch { ts = null; }
   if ((!ts || !ts.length) && old) { ts = [{ id: 't' + Date.now(), name: 'Budget', file: String(oldLab || 'Fichier importé').split(' · ')[0], date: '', text: old }]; dbSet('tables', ts); }
-  if (ts && ts.length) { tables = ts; select(tables.some(t => t.id === act) ? act : tables[0].id); }
+  if (ts && ts.length) { tables = ts; renderTabs(); select(tables.some(t => t.id === act) ? act : tables[0].id); }
 });
 }
 </script>
