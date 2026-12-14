@@ -141,6 +141,31 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .msg.err{color:var(--neg)}
 .help{font-size:13.5px;color:var(--mute);margin:18px 0 0}
 .help p{margin:8px 0}
+.det{margin:12px 14px 0;border:1.5px solid var(--ink);border-radius:14px;padding:0}
+.det summary{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 14px;color:var(--ink);font:600 15px Inter;list-style:none}
+.det summary::-webkit-details-marker{display:none}
+.det summary::after{content:"+";font:700 20px "Space Grotesk"}
+.det[open] summary::after{content:"−"}
+.det .scroll{padding:0 0 8px}
+.det p{margin:0 14px 8px;font-size:12.5px;color:var(--mute)}
+.det tfoot td{font-weight:700;border-bottom:0;border-top:1.5px solid var(--ink)}
+.det td.n{text-align:right}
+.acts2{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px 0}
+.acts2 button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--rule);font:600 13.5px Inter}
+.acts2 button.on{border-color:var(--ink);background:var(--soft)}
+.fresh{font-size:12px;margin:10px 0 0;color:#26332b}
+.fresh.old{color:#9c2500;font-weight:600}
+.src.old{color:var(--neg);font-weight:600}
+.sugg{padding:14px 14px 0;display:grid;gap:8px}
+.sugg h3{font:700 15px "Space Grotesk",sans-serif;margin:0 6px 2px}
+.sugg button{text-align:left;border:1.5px solid var(--ink);border-radius:14px;padding:11px 14px;font-size:15px;min-height:48px}
+.favs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 0 8px}
+.favs::-webkit-scrollbar{display:none}
+.favs button{flex:none;max-width:78vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:40px;padding:0 14px;border-radius:999px;background:var(--soft);border:1.5px solid var(--rule);font:600 13.5px Inter}
+.favs button::before{content:"★ ";color:var(--mute)}
+main.hasfav{padding-bottom:270px}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.frow button{flex:none;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--neg);color:var(--neg);font-size:13px;font-weight:600}
 .close{display:block;width:100%;margin-top:18px;min-height:48px;border-radius:14px;border:1.5px solid var(--ink);font-weight:600}
 </style>
 </head>
@@ -158,6 +183,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 </div>
 
 <div class="foot"><div>
+<div class="favs" id="favs" hidden aria-label="Questions épinglées"></div>
 <form class="type" id="f" hidden><input type="text" id="qi" placeholder="Écrivez votre question" autocomplete="off" enterkeyhint="send" aria-label="Votre question"><button>OK</button></form>
 <div class="ctl"><button type="button" id="voiceT">Voix : <b>activée</b></button><span id="live" aria-live="polite"></span><button type="button" id="rep">Répéter</button></div>
 <div class="row">
@@ -180,7 +206,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 <p class="msg">Le fichier reste sur ce téléphone. Rien n'est envoyé sur Internet.</p>
 </div>
 <p class="msg" id="smsg" aria-live="polite"></p>
-<div id="setBox"><h3>Voix</h3>
+<div id="setBox"><div id="favBox"></div><h3>Voix</h3>
 <label class="sw">Lire les réponses à voix haute<input type="checkbox" id="voiceC"></label>
 <details class="help"><summary>Mise à jour depuis l'intranet (avancé)</summary>
 <p>Si le fichier est publié à une adresse fixe sur l'intranet, collez-la ici. Le tableau affiché sera rechargé depuis cette adresse.</p>
@@ -605,7 +631,7 @@ const E = (() => {
     return out;
   }
 
-  return { norm, decode, parseCSV, build, parse, run, num, spoken };
+  return { norm, decode, parseCSV, build, parse, run, num, spoken, sim, sig };
 })();
 if (typeof module !== 'undefined') module.exports = E;
 
@@ -702,7 +728,10 @@ function select2(t, quiet) {
   try { M = model(t); } catch (e) { $('src').textContent = 'Fichier illisible : ' + e.message; return; }
   prev = null;
   if (!$('tabs').querySelector(`[data-id="${CSS.escape(active)}"]`)) renderTabs();
-  $('src').textContent = t.demo ? `Exemple anonymisé · ${M.data.length} lignes` : `${t.file} · ${M.data.length} lignes${t.date ? ' · importé le ' + t.date : ''}`;
+  const age = ageDays(t);
+  $('src').textContent = t.demo ? `Exemple anonymisé · ${M.data.length} lignes` : `${t.file} · ${M.data.length} lignes${t.date ? ' · données du ' + t.date : ''}${age > 30 ? ` · il y a ${age} jours, à mettre à jour` : ''}`;
+  $('src').classList.toggle('old', age > 30);
+  renderFavs();
   if (!quiet) { if (!intros.has(t.id)) intros.set(t.id, intro()); $('cur').innerHTML = intros.get(t.id); $('cur').dataset.q = ''; $('hist').innerHTML = ''; }
   if (!t.demo) dbSet('active', active);
   $('tabs').querySelector('.on')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
@@ -764,6 +793,72 @@ function label(P) {
   return [P.rate && !P.rank ? M.rateLabel : P.allMeasures ? 'Synthèse' : P.measures[0].name, f, P.years.join(', ')].filter(Boolean).join(' · ');
 }
 const bigNum = v => { const s = eur0(v).replace(' €', ''); return `<div class="big${v < 0 ? ' neg' : ''}">${esc(s)}<i>€</i></div>`; };
+// Fraîcheur des données : date d'import, alerte au-delà de 30 jours
+const ageDays = t => { if (!t || t.demo) return null; let ts = t.ts; if (!ts) { const m = String(t.date || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); ts = m ? new Date(+m[3], m[2] - 1, +m[1]).getTime() : null; } return ts == null ? null : Math.max(0, Math.floor((Date.now() - ts) / 864e5)); };
+function fresh() { const t = tables.find(x => x.id === active), a = ageDays(t); if (a == null) return ''; return a > 30 ? `<p class="fresh old">Données du ${esc(t.date)}, il y a ${a} jours : pensez à mettre à jour le fichier.</p>` : `<p class="fresh">Données du ${esc(t.date)}</p>`; }
+
+// Détail : les lignes du fichier qui donnent le total
+function detail(R, P) {
+  const rows = R.rows; if (!rows.length) return '';
+  const ms = P.measures.filter(c => !c.pct), m0 = ms[0];
+  const sec = new Set(M.dims.filter(d => d.secondary).map(d => d.i));
+  const dims = M.cols.filter(c => !M.measures.includes(c) && !c.pct);
+  const vary = dims.filter(c => new Set(rows.map(r => r[c.i])).size > 1);
+  let show = vary.filter(c => !sec.has(c.i)); if (!show.length) show = vary.slice(0, 3);
+  const fixed = dims.filter(c => !vary.includes(c) && !sec.has(c.i) && String(rows[0][c.i] ?? '').trim()).slice(0, 5);
+  const sorted = m0 ? [...rows].sort((a, b) => Math.abs(b[m0.i]) - Math.abs(a[m0.i])) : rows;
+  const tot = c => rows.reduce((s, r) => s + (r[c.i] || 0), 0);
+  const n = rows.length, s = n > 1 ? 's' : '';
+  return `<details class="det"><summary>Voir le détail · ${n} ligne${s}</summary>${fixed.length ? `<p>Commun à toutes les lignes : ${fixed.map(c => `${esc(c.name)} ${esc(disp(rows[0][c.i]))}`).join(' · ')}</p>` : ''}<div class="scroll"><table><thead><tr>${show.map(c => `<th>${esc(c.name)}</th>`).join('')}${ms.map(c => `<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${sorted.slice(0, 200).map(r => `<tr>${show.map(c => `<td>${esc(disp(r[c.i]))}</td>`).join('')}${ms.map(c => `<td class="n${r[c.i] < 0 ? ' neg' : ''}">${eur(r[c.i])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td colspan="${show.length}">Total</td>${ms.map(c => `<td class="n">${eur(tot(c))}</td>`).join('')}</tr></tfoot></table></div>${n > 200 ? `<p>200 plus gros montants affichés sur ${n}. Le total porte sur toutes les lignes.</p>` : ''}</details>`;
+}
+
+// Suggestions quand la question n'est pas comprise : valeurs dont le nom ressemble aux mots prononcés
+const GENERIC = new Set(['est', 'quel', 'quelle', 'quels', 'quelles', 'combien', 'montant', 'montants', 'total', 'somme', 'pour', 'dans', 'avec', 'sur', 'les', 'des', 'une', 'annee', 'cette', 'faire', 'donne', 'moi', 'dis', 'veux', 'voudrais', 'savoir']);
+function suggest(q, P) {
+  const yrs = P.years.length ? ' en ' + P.years.join(' et ') : '';
+  const mw = !P.allMeasures && !P.rate && P.measures[0] ? P.measures[0].name + ' ' : P.rate ? M.rateLabel + ' ' : '';
+  const skip = [...M.measures.map(c => c.n), ...M.dims.map(d => E.norm(d.name)), ...M.dims.map(d => d.kw || '')].join(' ').split(' ').filter(w => w.length > 2);
+  const words = E.sig(E.norm(q)).filter(w => w.length > 2 && !GENERIC.has(w) && !skip.some(x => E.sim(w, x)));
+  const cand = [];
+  if (words.length) for (const d of M.dims) {
+    if (d.secondary || d.isYear || d.values.length > 3000) continue;
+    for (const v of d.values) {
+      const lw = E.sig(E.norm(String(v.v))); if (!lw.length) continue;
+      const hit = words.filter(w => lw.some(x => E.sim(w, x))).length;
+      if (hit) cand.push({ d, v: v.v, hit, len: lw.length });
+    }
+  }
+  cand.sort((a, b) => b.hit - a.hit || a.len - b.len);
+  const out = [], seen = new Set();
+  for (const c of cand.slice(0, 15)) {
+    if (out.length >= 3 || seen.has(c.v)) continue; seen.add(c.v);
+    const q2 = `${mw}${c.d.name} « ${c.v} »${yrs}`;
+    let P2; try { P2 = E.parse(M, q2, null); } catch { continue; }
+    if (stopSpeech(P2) || !Object.keys(P2.filters).length) continue;
+    out.push({ q: q2, t: `${mw}${c.d.name.toLowerCase()} ${disp(c.v)}${yrs}` });
+  }
+  for (const e of examples()) if (out.length < 3 && !out.some(o => o.q === e)) out.push({ q: e, t: e });
+  return `<div class="sugg"><h3>${words.length && cand.length ? 'Vouliez-vous dire :' : 'Essayez par exemple :'}</h3>${out.map(o => `<button type="button" data-q="${esc(o.q)}">« ${esc(o.t.charAt(0).toUpperCase() + o.t.slice(1))} »</button>`).join('')}</div>`;
+}
+const vague = (q, P) => !P.list && !/^\s*(et|la meme|pareil)\b/i.test(q) && P.allMeasures && !Object.keys(P.filters).length && !P.years.length && !P.group && !P.rank && !P.compare && !/\b(total|totaux|synthese|resume|global|globale|tout|ensemble|bilan|budget)\b/.test(E.norm(q)) && E.sig(E.norm(q)).some(w => w.length > 2 && !GENERIC.has(w));
+
+// Questions épinglées (par tableau), accessibles en un tap au-dessus du bouton micro
+let favs = {}; try { favs = JSON.parse(store.get('cb-favs') || '{}') || {}; } catch {}
+const myFavs = () => favs[active] || [];
+function renderFavs() {
+  const f = myFavs();
+  $('favs').hidden = !f.length; $('main').classList.toggle('hasfav', !!f.length);
+  $('favs').innerHTML = f.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
+  $('favBox').innerHTML = f.length ? `<h3>Questions épinglées</h3>${f.map((q, i) => `<div class="frow"><span>${esc(q)}</span><button type="button" data-unpin="${i}">Retirer</button></div>`).join('')}` : '';
+}
+function togglePin(q) {
+  const f = favs[active] = myFavs(), i = f.indexOf(q);
+  if (i >= 0) f.splice(i, 1); else { f.unshift(q); f.splice(8); }
+  store.set('cb-favs', JSON.stringify(favs)); renderFavs();
+  return i < 0;
+}
+const pinBtn = q => { const on = myFavs().includes(q); return `<div class="acts2"><button type="button" data-pin="1" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? '★ Épinglée' : '+ Épingler cette question'}</button></div>`; };
+
 const bar = (v, max) => `<u><span style="width:${(Math.abs(v) / (max || 1) * 100).toFixed(1)}%"></span></u>`;
 
 function followUps(P) {
@@ -779,9 +874,10 @@ function pushHistory() {
   if (!list) h.innerHTML = `<div class="hist"><h2>Plus tôt</h2><div class="items">${item}</div></div>`;
   else list.insertAdjacentHTML('afterbegin', item);
 }
-function show(q, html, said) {
+function show(q, html, said, pin) {
   pushHistory();
   const c = $('cur'); c.dataset.q = q; c.dataset.said = said; c.innerHTML = `<p class="q">Vous : <b>« ${esc(q)} »</b></p>` + html;
+  const card = c.querySelector('.ans'); if (card) { card.insertAdjacentHTML('beforeend', fresh()); if (pin) card.insertAdjacentHTML('afterend', pinBtn(q)); }
   scrollTo({top: 0, behavior: 'smooth'});
   lastSaid = said; talk(said);
 }
@@ -807,10 +903,14 @@ function ask(q, forced) {
     let h = `<div class="ans"><small>${P.cross || P.ambiguous ? 'Précision nécessaire' : 'Introuvable'}</small><div class="big t">${P.cross ? 'Lequel ?' : P.ambiguous ? 'Laquelle ?' : 'Je ne trouve pas'}</div><p class="said">« ${esc(stop)} »</p></div>`;
     if (P.cross) h += `<div class="opts">${P.cross.map((o, i) => { const c = o.v.match(/^\s*0*(\d+)\s+[-–]/); return `<button type="button" data-i="${i}"><p style="margin:0"><small>${esc(o.dim)}${c ? ' ' + esc(c[1]) : ''}</small><b>${esc(disp(o.v))}</b></p><span>${esc(val(E.parse(M, P.q, P.prev, [...(P.forced || []), o])))}</span></button>`; }).join('')}</div>`;
     else if (P.ambiguous) h += `<div class="opts">${P.ambiguous.options.slice(0, 8).map(v => `<button type="button" data-q="${esc(P.q + ' « ' + v + ' »')}"><p style="margin:0"><small>${esc(P.ambiguous.dim)}</small><b>${esc(disp(v))}</b></p><span>${esc(val(E.parse(M, P.q + ' « ' + v + ' »', P.prev, P.forced)))}</span></button>`).join('')}</div>`;
-    else h += P.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('');
+    else h += suggest(q, P) + `<details><summary>Valeurs connues</summary>${P.warnings.map(w => `<p class="note" style="margin:6px 0">${esc(w)}</p>`).join('')}</details>`;
     show(q, h, stop); return;
   }
-  if (P.list) { const R0 = E.run(M, P), r = listView(P.list, R0.rows, P); show(q, r.h, r.said); return; }
+  if (vague(q, P)) {
+    const said = 'Je n\'ai pas compris la question. Voici des questions proches à l\'écran.';
+    show(q, `<div class="ans"><small>Question non comprise</small><div class="big t">Je n'ai pas compris</div><p class="said">« ${esc(said)} »</p></div>` + suggest(q, P), said); return;
+  }
+  if (P.list) { const R0 = E.run(M, P), r = listView(P.list, R0.rows, P); show(q, r.h, r.said, true); return; }
   const R = E.run(M, P), said = speech(P, R);
   let h = '';
   const lab = esc(label(P));
@@ -842,11 +942,8 @@ function ask(q, forced) {
   h += (P.notes || []).map(w => `<p class="note">${esc(w)}</p>`).join('');
   if (P.rate) h += `<p class="note">${esc(M.rateLabel)} = ${esc(M.rateFormula)}.</p>`;
   h += followUps(P);
-  if (R.rows.length) {
-    const cols2 = M.cols.filter(c => !c.pct && (!c.numeric || P.measures.includes(c)) && new Set(R.rows.map(r => r[c.i])).size > 0);
-    h += `<details><summary>Voir les ${R.rows.length} ligne${R.rows.length > 1 ? 's' : ''} utilisée${R.rows.length > 1 ? 's' : ''}</summary><div class="scroll"><table><thead><tr>${cols2.map(c => `<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${R.rows.slice(0, 200).map(r => `<tr>${cols2.map(c => `<td>${esc(c.numeric ? eur(r[c.i]) : r[c.i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-  }
-  show(q, h, said);
+  h += detail(R, P);
+  show(q, h, said, true);
 }
 
 /* Voix */
@@ -908,10 +1005,13 @@ talkBtn.addEventListener('pointerup', release);
 talkBtn.addEventListener('pointercancel', release);
 talkBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if (rec) { holding = false; rec.stop(); } else { toggleMode = true; startRec(); } } });
 
+$('favs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.dataset.q); });
+$('favBox').addEventListener('click', e => { const b = e.target.closest('[data-unpin]'); if (!b) return; const f = myFavs(); f.splice(+b.dataset.unpin, 1); store.set('cb-favs', JSON.stringify(favs)); renderFavs(); });
 $('kb').addEventListener('click', () => { const f = $('f'); f.hidden = !f.hidden; if (!f.hidden) $('qi').focus(); });
 $('f').addEventListener('submit', e => { e.preventDefault(); const q = $('qi').value; $('qi').value = ''; $('qi').blur(); ask(q); });
 $('main').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pin) { const on = togglePin($('cur').dataset.q); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '★ Épinglée' : '+ Épingler cette question'; live(on ? 'Question épinglée en bas de l\'écran' : 'Question retirée'); return; }
   if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
   else if (b.dataset.q) ask(b.dataset.q);
 });
@@ -982,10 +1082,11 @@ async function readFile(file) {
 function store1(t, text, file, url) {
   const tmp = E.build(E.parseCSV(text)); if (!tmp.measures.length) throw new Error('aucune colonne chiffrée trouvée');
   const date = new Date().toLocaleDateString('fr-FR');
-  if (t && !t.demo) { Object.assign(t, { text, file, date }); if (url) t.url = url; }
+  const ts = Date.now();
+  if (t && !t.demo) { Object.assign(t, { text, file, date, ts }); if (url) t.url = url; }
   else {
     const name = $('tname').value.trim() || ['Budget', 'Subventions', 'Masse salariale'].find(n => !tables.some(x => x.name === n)) || 'Tableau ' + (tables.length + 1);
-    t = { id: 't' + Date.now(), name, file, date, text, url };
+    t = { id: 't' + ts, name, file, date, ts, text, url };
     tables = tables.filter(x => !x.demo); tables.push(t);
   }
   cache.set(t.id, tmp); intros.delete(t.id);
