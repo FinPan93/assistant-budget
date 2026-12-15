@@ -314,10 +314,14 @@ const E = (() => {
   const NICE0 = { chap: 'Chapitre', 'cha vote': 'Chapitre voté' };
   const NICE = new Proxy(NICE0, { get: (o, k) => o[k] || (/^ens\b/.test(k) ? 'Engagé' : undefined) });
   // Fusionne « Nature » + « Libellé nature » en une seule colonne « 6185 - FRAIS DE ... »
-  const RENAME = { montantsollicite: 'Montant sollicité', montantnotifie: 'Montant notifié', datenotification: 'Date de notification', anneeenvoi: "Année d'envoi", projetcomplet: 'Projet (libellé complet)', financeuroriginal: 'Financeur (détail)', politiquepublique: 'Politique publique', derniersmontantpercus: 'Montant perçu', datepaiemant: 'Date de paiement', datepaiement: 'Date de paiement' };
+  const RENAME = { montantsollicite: 'Montant sollicité', montantnotifie: 'Montant notifié', datenotification: 'Date de notification', anneeenvoi: "Année d'envoi", projetcomplet: 'Projet (libellé complet)', financeuroriginal: 'Financeur (détail)', politiquepublique: 'Politique publique', derniersmontantpercus: 'Montant perçu', datepaiemant: 'Date de paiement', datepaiement: 'Date de paiement', budgettotal: 'Budgété', mandatesansencours: 'Mandaté' };
   const niceHead = h => { const k = norm(h).replace(/ /g, ''); if (RENAME[k]) return RENAME[k]; const c = h.replace(/([a-zà-ÿ])([A-ZÀ-Ý])/g, '$1 $2'); return c === h ? (/^[a-zà-ÿ]/.test(h) ? h.charAt(0).toUpperCase() + h.slice(1) : h) : c.charAt(0).toUpperCase() + c.slice(1).toLowerCase(); };
   function merge(table) {
-    let head = table[0].map(h => niceHead(String(h).trim())), rows = table.slice(1);
+    // Colonnes « X (C) » (code) et « X (L) » (libellé) : ramenées à « X » + « Libellé x » pour être fusionnées
+    const raw = table[0].map(h => String(h).trim()), CL = /^(.*?)\s*\(\s*([cl])\s*\)$/i;
+    const bases = raw.map(h => { const m = h.match(CL); return m ? [norm(m[1]), m[2].toLowerCase()] : null; });
+    const raw2 = raw.map((h, i) => { const b = bases[i]; if (!b) return h; const base = h.match(CL)[1].trim(); const pair = bases.some((x, k) => k !== i && x && x[0] === b[0]); return b[1] === 'l' && pair ? 'Libellé ' + base.charAt(0).toLowerCase() + base.slice(1) : base; });
+    let head = raw2.map(h => niceHead(h)), rows = table.slice(1);
 
     const N = head.map(norm), keep = [], used = new Set();
     head.forEach((h, i) => {
@@ -346,16 +350,16 @@ const E = (() => {
   // Section (fonctionnement / investissement) et sens (dépense / recette) :
   // colonnes du fichier si elles existent (valeurs remises en toutes lettres), sinon déduites du code nature (M57)
   const SECV = v => { const n = norm(v); return /^f(onct\w*)?$/.test(n) ? 'Fonctionnement' : /^i(nvest\w*)?$/.test(n) ? 'Investissement' : null; };
-  const MVTV = v => { const n = norm(v); return /^(r|reel\w*)$/.test(n) ? 'Réel' : /^(o|ordres?)$/.test(n) ? 'Ordre' : null; };
+  const MVTV = v => { const n = norm(v); return /^(r|reel\w*)$/.test(n) ? 'Réel' : /^(o|ordres?)$/.test(n) ? 'Ordre' : /^mixtes?$/.test(n) ? 'Mixte' : null; };
   const SENSV = v => { const n = norm(v); return /^d(ep\w*)?$/.test(n) ? 'Dépense' : /^r(ec\w*)?$/.test(n) ? 'Recette' : null; };
   function secSens(table) {
     const head = table[0].map(h => String(h).trim()), rows = table.slice(1);
     const fits = (i, f) => { const vs = [...new Set(rows.map(r => String(r[i] ?? '').trim()).filter(Boolean))]; return vs.length > 0 && vs.length <= 4 && vs.every(v => f(v)); };
     let sec = head.findIndex((h, i) => /^(section|sect\.?)$|fonct\w* ?\/ ?invest|^f ?\/ ?i$/.test(norm(h)) || (fits(i, SECV) && !/^(sens|type)/.test(norm(h))));
     // « Mouvement » = réel / ordre (jamais le sens dépense / recette)
-    const mvt = head.findIndex((h, i) => i !== sec && ((/^(type de )?mouvement|reel ?\/ ?ordre/.test(norm(h)) && fits(i, MVTV)) || (fits(i, MVTV) && rows.some(r => MVTV(r[i] ?? '') === 'Ordre'))));
+    const mvt = head.findIndex((h, i) => i !== sec && ((/^(type (de )?)?mouvement|reel ?\/ ?ordre/.test(norm(h)) && fits(i, MVTV)) || (fits(i, MVTV) && rows.some(r => MVTV(r[i] ?? '') === 'Ordre'))));
     if (mvt >= 0) { for (const r of rows) { const v = MVTV(r[mvt] ?? ''); if (v) r[mvt] = v; } head[mvt] = 'Mouvement'; }
-    let sens = head.findIndex((h, i) => i !== sec && i !== mvt && !/^(type de )?mouvement/.test(norm(h)) && (/^sens\b|dep\w* ?\/ ?rec|^d ?\/ ?r$/.test(norm(h)) || fits(i, SENSV)));
+    let sens = head.findIndex((h, i) => i !== sec && i !== mvt && !/^(type (de )?)?mouvement/.test(norm(h)) && (/^sens\b|dep\w* ?\/ ?rec|^d ?\/ ?r$/.test(norm(h)) || fits(i, SENSV)));
     const fix = (i, f, name) => { for (const r of rows) { const v = f(r[i] ?? ''); if (v) r[i] = v; } if (norm(head[i]).replace(/\W/g, '').length <= 4) head[i] = name; };
     if (sec >= 0) fix(sec, SECV, 'Section');
     if (sens >= 0) fix(sens, SENSV, 'Sens');
@@ -403,6 +407,8 @@ const E = (() => {
       });
       return { ...c, kw, values, secondary: /\(|original|complet|detail|^date|envoi/.test(c.n + ' ' + norm(c.name)) || /\(/.test(c.name) };
     });
+    // « Super gestionnaire » = direction quand le fichier n'a pas de colonne Direction
+    if (!dims.some(d => d.kw === 'direction')) { const sg = dims.find(d => /^super gestionnaire/.test(d.n)); if (sg) sg.kw = 'direction'; }
     // axe en double (mêmes valeurs ligne à ligne qu'un axe précédent) : ignoré pour la recherche
     dims.forEach((d, k) => { if (!d.secondary && dims.slice(0, k).some(o => !o.secondary && data.every(r => r[o.i] === r[d.i]))) d.secondary = true; });
     const measures = cols.filter(c => c.numeric);
@@ -434,7 +440,7 @@ const E = (() => {
     [/\btaux\b|%|pourcentage|realisation|execut|consommation|obtention/, ['%rate']],
   ];
 
-  const DIM_KW = { direction: 'directions?|dir', pole: 'poles?', operation: 'operations?|op', nature: 'natures?|comptes?|articles?', section: 'sections?', sens: 'sens', chapitre: 'chapitres?', fonction: 'fonctions?', service: 'services?' };
+  const DIM_KW = { direction: 'directions?|dir|super gestionnaires?', pole: 'poles?', operation: 'operations?|op', nature: 'natures?|comptes?|articles?', section: 'sections?', sens: 'sens', chapitre: 'chapitres?', fonction: 'fonctions?', service: 'services?' };
   const kwRe = d => DIM_KW[d.kw] || (d.kw + 's?');
 
   const WORDS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, 'dix sept': 17, 'dix huit': 18, 'dix neuf': 19, vingt: 20 };
@@ -445,7 +451,7 @@ const E = (() => {
     return t.replace(/\bdeux mille (\d)\b/g, '200$1').replace(/\bdeux mille (\d\d)\b/g, '20$1'); };
 
   let RANK = /$^/;
-  const STOP = new Set('de du des la le les l d un une en pour par dans sur au aux a et ou qui que quel quelle quels combien total montant annee annees exercice toutes tous tout avec mon ma mes notre nos sa son ses ce cet cette'.split(' '));
+  const STOP = new Set('liste listes lister de du des la le les l d un une en pour par dans sur au aux a et ou qui que quel quelle quels combien total montant annee annees exercice toutes tous tout avec mon ma mes notre nos sa son ses ce cet cette'.split(' '));
   const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
   const sim = (q, w) => q === w || (q.length >= 4 && w.length >= 4 && (w.startsWith(q) || q.startsWith(w) || w.slice(0, 5) === q.slice(0, 5))) || (q.length >= 5 && Math.abs(q.length - w.length) <= 1 && lev(q, w) <= 1);
   const sig = s => s.split(' ').filter(w => w.length >= 2 && !STOP.has(w) && !/^\d+$/.test(w));
@@ -714,8 +720,11 @@ const E = (() => {
       out.groups = by(P.group, rows);
       if (P.rank) {
         const v = g => P.rate && !P.measures.some(m => /^(disponible|mandat|engag|bp|budget|report|dm)/.test(m.n) && P.measures.length === 1) ? (g.__rate ?? -Infinity) : g[P.measures[0].name];
-        out.groups.sort((a, b) => P.rank.asc ? v(a) - v(b) : v(b) - v(a));
-        out.ranked = out.groups.slice(0, P.rank.n);
+        // « Pas d'opération », « Non renseigné » : hors classement (mis en fin de liste)
+        const none = g => /^\s*(?:\S+\s+[-–]\s+)?(pas d|non renseign|sans )/i.test(String(g.key));
+        out.groups.sort((a, b) => (none(a) - none(b)) || (P.rank.asc ? v(a) - v(b) : v(b) - v(a)));
+        out.ranked = out.groups.filter(g => !none(g)).slice(0, P.rank.n);
+        if (!out.ranked.length) out.ranked = out.groups.slice(0, P.rank.n);
       }
     }
     return out;
@@ -843,9 +852,9 @@ function examples() {
     y0 && op && `Mandaté de l'${name('opération', op)} : différence entre ${y0} et ${y}`,
   ].filter(Boolean).slice(0, 4);
 }
-const plural = n => n.replace(/\s*\(.*\)$/, '').split(' ').map(w => /[sx]$/i.test(w) || w.length < 3 ? w : w + 's').join(' ');
+const plural = n => n.replace(/\s*\(.*\)$/, '').split(' ').map(w => /[sx]$/i.test(w) || w.length < 3 || /^super$/i.test(w) ? w : w + 's').join(' ');
 const contents = () => M.dims.filter(d => !d.secondary && !d.isYear && d.values.length > 1 && d.values.length <= 400).map(d => `<button type="button" data-q="Liste des ${esc(plural(d.name).toLowerCase())}">${esc(plural(d.name))}<span>${d.values.length}</span></button>`).join('');
-const PRIO = ['direction', 'pole', 'operation', 'nature', 'financeur', 'dispositif', 'projet', 'politique', 'statut', 'service', 'chapitre'];
+const PRIO = ['direction', 'pole', 'gestionnaire', 'operation', 'nature', 'financeur', 'dispositif', 'projet', 'politique', 'statut', 'service', 'chapitre'];
 const prio = d => { const k = PRIO.indexOf(d.kw); return k < 0 ? 99 : k; };
 // Chiffres clés : dernière année, avec sélecteurs section (fonctionnement / investissement) et sens (dépenses / recettes)
 const kfSel = {};
@@ -878,7 +887,7 @@ function kfHtml() {
 }
 // Partie fixe de l'accueil (catégories), calculée une fois par tableau
 function homeStatic() {
-  const all = M.dims.filter(d => !d.secondary && !d.isYear && d.values.length > 1 && d.values.length <= 400);
+  const all = M.dims.filter(d => !d.secondary && !d.isYear && d.values.length > 1 && d.values.length <= 3000);
   const main = all.filter(d => prio(d) < 99).sort((a, b) => prio(a) - prio(b)).slice(0, 4);
   for (const d of all) if (main.length < 4 && !main.includes(d)) main.push(d);
   const rest = all.filter(d => !main.includes(d));
