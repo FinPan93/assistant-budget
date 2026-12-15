@@ -346,12 +346,16 @@ const E = (() => {
   // Section (fonctionnement / investissement) et sens (dépense / recette) :
   // colonnes du fichier si elles existent (valeurs remises en toutes lettres), sinon déduites du code nature (M57)
   const SECV = v => { const n = norm(v); return /^f(onct\w*)?$/.test(n) ? 'Fonctionnement' : /^i(nvest\w*)?$/.test(n) ? 'Investissement' : null; };
+  const MVTV = v => { const n = norm(v); return /^(r|reel\w*)$/.test(n) ? 'Réel' : /^(o|ordres?)$/.test(n) ? 'Ordre' : null; };
   const SENSV = v => { const n = norm(v); return /^d(ep\w*)?$/.test(n) ? 'Dépense' : /^r(ec\w*)?$/.test(n) ? 'Recette' : null; };
   function secSens(table) {
     const head = table[0].map(h => String(h).trim()), rows = table.slice(1);
     const fits = (i, f) => { const vs = [...new Set(rows.map(r => String(r[i] ?? '').trim()).filter(Boolean))]; return vs.length > 0 && vs.length <= 4 && vs.every(v => f(v)); };
     let sec = head.findIndex((h, i) => /^(section|sect\.?)$|fonct\w* ?\/ ?invest|^f ?\/ ?i$/.test(norm(h)) || (fits(i, SECV) && !/^(sens|type)/.test(norm(h))));
-    let sens = head.findIndex((h, i) => i !== sec && (/^sens\b|dep\w* ?\/ ?rec|^d ?\/ ?r$|^mouvement/.test(norm(h)) || fits(i, SENSV)));
+    // « Mouvement » = réel / ordre (jamais le sens dépense / recette)
+    const mvt = head.findIndex((h, i) => i !== sec && ((/^(type de )?mouvement|reel ?\/ ?ordre/.test(norm(h)) && fits(i, MVTV)) || (fits(i, MVTV) && rows.some(r => MVTV(r[i] ?? '') === 'Ordre'))));
+    if (mvt >= 0) { for (const r of rows) { const v = MVTV(r[mvt] ?? ''); if (v) r[mvt] = v; } head[mvt] = 'Mouvement'; }
+    let sens = head.findIndex((h, i) => i !== sec && i !== mvt && !/^(type de )?mouvement/.test(norm(h)) && (/^sens\b|dep\w* ?\/ ?rec|^d ?\/ ?r$/.test(norm(h)) || fits(i, SENSV)));
     const fix = (i, f, name) => { for (const r of rows) { const v = f(r[i] ?? ''); if (v) r[i] = v; } if (norm(head[i]).replace(/\W/g, '').length <= 4) head[i] = name; };
     if (sec >= 0) fix(sec, SECV, 'Section');
     if (sens >= 0) fix(sens, SENSV, 'Sens');
@@ -405,9 +409,10 @@ const E = (() => {
     const subv = measures.some(c => c.n === 'montant sollicite') && measures.some(c => c.n === 'montant notifie');
     const rateLabel = subv ? "Taux d'obtention" : 'Taux de réalisation';
     const rateFormula = subv ? 'Montant notifié ÷ Montant sollicité' : measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété';
+    const mvtDim = dims.find(d => d.name === 'Mouvement' && d.values.some(v => v.v === 'Réel'));
     const secDim = dims.find(d => d.name === 'Section' || d.values.length && d.values.every(v => v.v === 'Fonctionnement' || v.v === 'Investissement'));
     const sensDim = dims.find(d => d !== secDim && (d.name === 'Sens' || d.values.length && d.values.every(v => /^(Dépense|Recette|Non déterminé)$/.test(v.v))));
-    return { head, cols, dims, measures, data, rateLabel, rateFormula, secDim, sensDim, secDerived: ss.derived };
+    return { head, cols, dims, measures, data, rateLabel, rateFormula, secDim, sensDim, mvtDim, secDerived: ss.derived };
   }
 
   const SYN = [
@@ -655,6 +660,7 @@ const E = (() => {
     // « recettes », « investissement »… : filtre imposé même si la valeur n'existe pas dans le fichier (réponse « aucune ligne » plutôt qu'un total faux)
     if (M.sensDim && !res.filters[M.sensDim.name]) { const w = /\brecettes?\b/.test(t) ? 'Recette' : /\bdepenses?\b/.test(t) ? 'Dépense' : null; if (w) res.filters[M.sensDim.name] = [w]; }
     if (M.secDim && !res.filters[M.secDim.name]) { const w = /\bfonctionnement\b/.test(t) ? 'Fonctionnement' : /\binvestissements?\b/.test(t) ? 'Investissement' : null; if (w) res.filters[M.secDim.name] = [w]; }
+    if (M.mvtDim && !res.filters[M.mvtDim.name]) { const w = /\b(reel|reels|reelle|reelles)\b/.test(t) ? 'Réel' : /\b(d ordre|ordres?)\b/.test(t) ? 'Ordre' : null; if (w) res.filters[M.mvtDim.name] = [w]; }
     if (!res.group && res.years.length >= 2 && yc) res.group = yc;
     if (res.compare && res.group === yc) res.group = null;
     if (res.rank && !res.measures.length && !res.rate) res.measures = [M.measures.find(c => c.n.startsWith('mandat')) || M.measures[0]];
@@ -848,10 +854,12 @@ function kfHtml() {
   const sub = M.rateLabel === "Taux d'obtention";
   const secs = M.secDim ? ['Fonctionnement', 'Investissement'].filter(v => M.secDim.values.some(x => x.v === v)) : [];
   const senss = M.sensDim ? ['Dépense', 'Recette'].filter(v => M.sensDim.values.some(x => x.v === v)) : [];
-  const sel = kfSel[active] = kfSel[active] || { sec: secs[0] || null, sens: senss[0] || null };
+  const mvts = M.mvtDim && M.mvtDim.values.some(x => x.v === 'Ordre') ? ['Réel', 'Tout'] : [];
+  const sel = kfSel[active] = kfSel[active] || { sec: secs[0] || null, sens: senss[0] || null, mvt: mvts[0] || null };
   const W = { Fonctionnement: 'de fonctionnement', Investissement: "d'investissement", 'Dépense': 'dépenses', Recette: 'recettes' };
-  const suf = [sel.sens ? W[sel.sens] : '', sel.sec ? W[sel.sec] : ''].filter(Boolean).join(' ') + (y ? ' en ' + y : '');
-  const lab = [sel.sens ? W[sel.sens].replace(/^./, c => c.toUpperCase()) : '', sel.sec ? W[sel.sec] : ''].filter(Boolean).join(' ');
+  const reel = sel.mvt === 'Réel';
+  const suf = [sel.sens ? W[sel.sens] : '', sel.sec ? W[sel.sec] : '', reel ? 'réel' : ''].filter(Boolean).join(' ') + (y ? ' en ' + y : '');
+  const lab = [sel.sens ? W[sel.sens].replace(/^./, c => c.toUpperCase()) : '', sel.sec ? W[sel.sec] : ''].filter(Boolean).join(' ') + (reel ? ' · mouvements réels' : mvts.length ? ' · réel et ordre' : '');
   let R, rate = null;
   try { R = E.run(M, E.parse(M, (suf.trim() || 'total'), null)); } catch { return ''; }
   try { rate = E.run(M, E.parse(M, M.rateLabel.toLowerCase() + ' ' + suf, null)).total.__rate; } catch {}
@@ -864,9 +872,9 @@ function kfHtml() {
   const cells = ms.map(c => cell(c.name, `<b class="${t[c.name] < 0 ? 'neg' : ''}">${eur0(t[c.name] || 0)}</b>`, `${c.name} ${suf}`.trim()));
   if (rate != null && isFinite(rate)) cells.push(cell(M.rateLabel, `<b>${pct(rate)}</b>`, `${M.rateLabel} ${suf}`.trim(), `<u><span style="width:${Math.min(100, Math.max(0, rate * 100)).toFixed(0)}%"></span></u>`));
   const tog = (list, cur, key, names) => list.length < 2 ? '' : `<div class="kft" role="group">${list.map(v => `<button type="button" data-${key}="${esc(v)}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${names[v]}</button>`).join('')}</div>`;
-  const toggles = tog(secs, sel.sec, 'kfsec', { Fonctionnement: 'Fonctionnement', Investissement: 'Investissement' }) + tog(senss, sel.sens, 'kfsens', { 'Dépense': 'Dépenses', Recette: 'Recettes' });
+  const toggles = tog(secs, sel.sec, 'kfsec', { Fonctionnement: 'Fonctionnement', Investissement: 'Investissement' }) + tog(senss, sel.sens, 'kfsens', { 'Dépense': 'Dépenses', Recette: 'Recettes' }) + tog(mvts, sel.mvt, 'kfmvt', { 'Réel': 'Réel', Tout: 'Réel + ordre' });
   const empty = !R.rows.length;
-  return `<section class="kf" id="kf"><p>Chiffres clés${lab ? ' · ' + esc(lab) : ''}${y ? ' · ' + esc(y) : ''}</p>${toggles}${empty ? '<p class="hint">Aucune ligne pour ce choix dans le fichier.</p>' : `<div class="g">${cells.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${M.secDerived ? ' Fonctionnement / investissement et dépenses / recettes déduits du code nature.' : ''}</p>`}</section>`;
+  return `<section class="kf" id="kf"><p>Chiffres clés${lab ? ' · ' + esc(lab) : ''}${y ? ' · ' + esc(y) : ''}</p>${toggles}${empty ? '<p class="hint">Aucune ligne pour ce choix dans le fichier.</p>' : `<div class="g">${cells.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${M.secDerived ? ' Classement dépenses / recettes déduit du code nature.' : ''}</p>`}</section>`;
 }
 // Partie fixe de l'accueil (catégories), calculée une fois par tableau
 function homeStatic() {
@@ -1196,7 +1204,7 @@ $('main').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pin) { const on = togglePin($('cur').dataset.q); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '★ Dans mes questions' : '+ Ajouter à mes questions'; live(on ? 'Ajoutée à Mes questions, sur l\'accueil' : 'Retirée de Mes questions'); return; }
   if (b.dataset.edit) { openSheet('fav'); return; }
-  if (b.dataset.kfsec || b.dataset.kfsens) { const s = kfSel[active]; if (b.dataset.kfsec) s.sec = b.dataset.kfsec; else s.sens = b.dataset.kfsens; $('kf').outerHTML = kfHtml(); return; }
+  if (b.dataset.kfsec || b.dataset.kfsens || b.dataset.kfmvt) { const s = kfSel[active]; if (b.dataset.kfsec) s.sec = b.dataset.kfsec; else if (b.dataset.kfsens) s.sens = b.dataset.kfsens; else s.mvt = b.dataset.kfmvt; $('kf').outerHTML = kfHtml(); return; }
   if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
   else if (b.dataset.q) ask(b.dataset.q);
 });
