@@ -178,6 +178,9 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .kf u{display:block;height:5px;background:rgba(11,11,12,.12);border-radius:3px;margin-top:6px;text-decoration:none}
 .kf u span{display:block;height:5px;background:#0b0b0c;border-radius:3px}
 .kf .hint{margin:10px 0 0;font-size:11.5px}
+.kft{display:flex;gap:3px;margin-top:10px;padding:3px;background:rgba(11,11,12,.08);border-radius:12px}
+.kft button{flex:1;min-height:40px;border-radius:9px;text-align:center;font:600 13.5px Inter}
+.kft button.on{background:#0b0b0c;color:#fff}
 .sec{display:flex;flex-direction:column;gap:8px}
 .sec>div.t{display:flex;justify-content:space-between;align-items:center}
 .sec h2{margin:0;font:700 18px "Space Grotesk",sans-serif}
@@ -340,8 +343,37 @@ const E = (() => {
     return { table: out, force: new Set(keep.map((k, i) => (k.lab !== undefined || k.forceDim) ? i : -1).filter(i => i >= 0)) };
   }
 
+  // Section (fonctionnement / investissement) et sens (dépense / recette) :
+  // colonnes du fichier si elles existent (valeurs remises en toutes lettres), sinon déduites du code nature (M57)
+  const SECV = v => { const n = norm(v); return /^f(onct\w*)?$/.test(n) ? 'Fonctionnement' : /^i(nvest\w*)?$/.test(n) ? 'Investissement' : null; };
+  const SENSV = v => { const n = norm(v); return /^d(ep\w*)?$/.test(n) ? 'Dépense' : /^r(ec\w*)?$/.test(n) ? 'Recette' : null; };
+  function secSens(table) {
+    const head = table[0].map(h => String(h).trim()), rows = table.slice(1);
+    const fits = (i, f) => { const vs = [...new Set(rows.map(r => String(r[i] ?? '').trim()).filter(Boolean))]; return vs.length > 0 && vs.length <= 4 && vs.every(v => f(v)); };
+    let sec = head.findIndex((h, i) => /^(section|sect\.?)$|fonct\w* ?\/ ?invest|^f ?\/ ?i$/.test(norm(h)) || (fits(i, SECV) && !/^(sens|type)/.test(norm(h))));
+    let sens = head.findIndex((h, i) => i !== sec && (/^sens\b|dep\w* ?\/ ?rec|^d ?\/ ?r$|^mouvement/.test(norm(h)) || fits(i, SENSV)));
+    const fix = (i, f, name) => { for (const r of rows) { const v = f(r[i] ?? ''); if (v) r[i] = v; } if (norm(head[i]).replace(/\W/g, '').length <= 4) head[i] = name; };
+    if (sec >= 0) fix(sec, SECV, 'Section');
+    if (sens >= 0) fix(sens, SENSV, 'Sens');
+    let derived = false;
+    if (sec < 0 || sens < 0) {
+      const nat = head.findIndex(h => /^(nature|compte|article)\b/.test(norm(h)));
+      if (nat >= 0) {
+        const code = r => (String(r[nat] ?? '').match(/^\s*(\d{2,})/) || [])[1] || '';
+        const s1 = c => /^[67]/.test(c) ? 'Fonctionnement' : /^[1-4]/.test(c) ? 'Investissement' : '';
+        const s2 = c => /^6/.test(c) ? 'Dépense' : /^7/.test(c) ? 'Recette' : /^2[89]|^39/.test(c) ? 'Recette' : /^2/.test(c) ? 'Dépense' : /^1[03]/.test(c) ? 'Recette' : c ? 'Non déterminé' : '';
+        if (rows.some(r => code(r))) {
+          if (sec < 0) { const k = head.length; head.push('Section'); rows.forEach(r => { r[k] = s1(code(r)); }); }
+          if (sens < 0) { const k = head.length; head.push('Sens'); rows.forEach(r => { r[k] = s2(code(r)); }); }
+          derived = true;
+        }
+      }
+    }
+    return { table: [head, ...rows], derived };
+  }
+
   function build(table0) {
-    const mg = merge(table0), table = mg.table;
+    const mg0 = merge(table0), ss = secSens(mg0.table), mg = { ...mg0, table: ss.table }, table = mg.table;
     const head = table[0].map(h => String(h).trim());
     const rows = table.slice(1).filter(r => r.length >= head.length - 1);
     const cols = head.map((name, i) => {
@@ -373,7 +405,9 @@ const E = (() => {
     const subv = measures.some(c => c.n === 'montant sollicite') && measures.some(c => c.n === 'montant notifie');
     const rateLabel = subv ? "Taux d'obtention" : 'Taux de réalisation';
     const rateFormula = subv ? 'Montant notifié ÷ Montant sollicité' : measures.some(c => c.n === 'realise') ? 'Réalisé ÷ Budgété' : '(Engagé + Mandaté) ÷ Budgété';
-    return { head, cols, dims, measures, data, rateLabel, rateFormula };
+    const secDim = dims.find(d => d.name === 'Section' || d.values.length && d.values.every(v => v.v === 'Fonctionnement' || v.v === 'Investissement'));
+    const sensDim = dims.find(d => d !== secDim && (d.name === 'Sens' || d.values.length && d.values.every(v => /^(Dépense|Recette|Non déterminé)$/.test(v.v))));
+    return { head, cols, dims, measures, data, rateLabel, rateFormula, secDim, sensDim, secDerived: ss.derived };
   }
 
   const SYN = [
@@ -618,6 +652,9 @@ const E = (() => {
         (res.miss = res.miss || []).push({ dim: d.name, kw: d.kw, val: m[1] }), res.warnings.push(`${d.name.replace(/s$/, '')} « ${m[1]} » introuvable. Valeurs : ${d.values.slice(0, 12).map(v => v.label ? v.v : v.code ?? v.v).join(' · ')}${d.values.length > 12 ? '…' : ''}`);
     }
     for (const k of Object.keys(res.filters)) if (res.filters[k] === null) delete res.filters[k];
+    // « recettes », « investissement »… : filtre imposé même si la valeur n'existe pas dans le fichier (réponse « aucune ligne » plutôt qu'un total faux)
+    if (M.sensDim && !res.filters[M.sensDim.name]) { const w = /\brecettes?\b/.test(t) ? 'Recette' : /\bdepenses?\b/.test(t) ? 'Dépense' : null; if (w) res.filters[M.sensDim.name] = [w]; }
+    if (M.secDim && !res.filters[M.secDim.name]) { const w = /\bfonctionnement\b/.test(t) ? 'Fonctionnement' : /\binvestissements?\b/.test(t) ? 'Investissement' : null; if (w) res.filters[M.secDim.name] = [w]; }
     if (!res.group && res.years.length >= 2 && yc) res.group = yc;
     if (res.compare && res.group === yc) res.group = null;
     if (res.rank && !res.measures.length && !res.rate) res.measures = [M.measures.find(c => c.n.startsWith('mandat')) || M.measures[0]];
@@ -804,31 +841,42 @@ const plural = n => n.replace(/\s*\(.*\)$/, '').split(' ').map(w => /[sx]$/i.tes
 const contents = () => M.dims.filter(d => !d.secondary && !d.isYear && d.values.length > 1 && d.values.length <= 400).map(d => `<button type="button" data-q="Liste des ${esc(plural(d.name).toLowerCase())}">${esc(plural(d.name))}<span>${d.values.length}</span></button>`).join('');
 const PRIO = ['direction', 'pole', 'operation', 'nature', 'financeur', 'dispositif', 'projet', 'politique', 'statut', 'service', 'chapitre'];
 const prio = d => { const k = PRIO.indexOf(d.kw); return k < 0 ? 99 : k; };
-// Partie fixe de l'accueil (chiffres clés + catégories), calculée une fois par tableau
-function homeStatic() {
+// Chiffres clés : dernière année, avec sélecteurs section (fonctionnement / investissement) et sens (dépenses / recettes)
+const kfSel = {};
+function kfHtml() {
   const yc = M.cols.find(c => c.isYear), y = yc ? [...new Set(M.data.map(r => String(r[yc.i])))].sort().at(-1) : null;
   const sub = M.rateLabel === "Taux d'obtention";
-  const dep = M.dims.some(d => d.values.some(v => /^d[ée]pense/i.test(String(v.v))));
-  const suf = (dep ? ' des dépenses' : '') + (y ? ' en ' + y : '');
-  let kf = '';
-  try {
-    const R = E.run(M, E.parse(M, (dep ? 'dépenses' : 'total') + (y ? ' en ' + y : ''), null)), t = R.total;
-    const f = k => M.measures.find(c => !c.pct && (c.n === k || c.n.startsWith(k)));
-    const ms = (sub ? ['montant sollicite', 'montant notifie', 'montant percu'] : ['budgete', 'mandate', 'disponible']).map(f).filter(Boolean);
-    if (!sub && ms.length < 3) for (const c of M.measures) if (!c.pct && ms.length < 3 && !ms.includes(c)) ms.push(c);
-    let rate = null; try { rate = E.run(M, E.parse(M, M.rateLabel.toLowerCase() + suf, null)).total.__rate; } catch {}
-    const cell = (lab, val, q, extra) => `<button type="button" data-q="${esc(q)}"><small>${esc(lab)}</small>${val}${extra || ''}</button>`;
-    const cells = ms.map(c => cell(c.name, `<b class="${t[c.name] < 0 ? 'neg' : ''}">${eur0(t[c.name] || 0)}</b>`, `${c.name}${suf}`));
-    if (rate != null && isFinite(rate)) cells.push(cell(M.rateLabel, `<b>${pct(rate)}</b>`, M.rateLabel + suf, `<u><span style="width:${Math.min(100, Math.max(0, rate * 100)).toFixed(0)}%"></span></u>`));
-    if (cells.length) kf = `<section class="kf"><p>Chiffres clés${dep ? ' · dépenses' : ''}${y ? ' · ' + esc(y) : ''}</p><div class="g">${cells.join('')}</div><p class="hint">Touchez un chiffre pour le détail.</p></section>`;
-  } catch {}
+  const secs = M.secDim ? ['Fonctionnement', 'Investissement'].filter(v => M.secDim.values.some(x => x.v === v)) : [];
+  const senss = M.sensDim ? ['Dépense', 'Recette'].filter(v => M.sensDim.values.some(x => x.v === v)) : [];
+  const sel = kfSel[active] = kfSel[active] || { sec: secs[0] || null, sens: senss[0] || null };
+  const W = { Fonctionnement: 'de fonctionnement', Investissement: "d'investissement", 'Dépense': 'dépenses', Recette: 'recettes' };
+  const suf = [sel.sens ? W[sel.sens] : '', sel.sec ? W[sel.sec] : ''].filter(Boolean).join(' ') + (y ? ' en ' + y : '');
+  const lab = [sel.sens ? W[sel.sens].replace(/^./, c => c.toUpperCase()) : '', sel.sec ? W[sel.sec] : ''].filter(Boolean).join(' ');
+  let R, rate = null;
+  try { R = E.run(M, E.parse(M, (suf.trim() || 'total'), null)); } catch { return ''; }
+  try { rate = E.run(M, E.parse(M, M.rateLabel.toLowerCase() + ' ' + suf, null)).total.__rate; } catch {}
+  const t = R.total;
+  const f = k => M.measures.find(c => !c.pct && (c.n === k || c.n.startsWith(k)));
+  const ms = (sub ? ['montant sollicite', 'montant notifie', 'montant percu'] : ['budgete', 'mandate', 'disponible']).map(f).filter(Boolean);
+  if (!sub && ms.length < 3) for (const c of M.measures) if (!c.pct && ms.length < 3 && !ms.includes(c)) ms.push(c);
+  if (!ms.length) return '';
+  const cell = (l, val, q, extra) => `<button type="button" data-q="${esc(q)}"><small>${esc(l)}</small>${val}${extra || ''}</button>`;
+  const cells = ms.map(c => cell(c.name, `<b class="${t[c.name] < 0 ? 'neg' : ''}">${eur0(t[c.name] || 0)}</b>`, `${c.name} ${suf}`.trim()));
+  if (rate != null && isFinite(rate)) cells.push(cell(M.rateLabel, `<b>${pct(rate)}</b>`, `${M.rateLabel} ${suf}`.trim(), `<u><span style="width:${Math.min(100, Math.max(0, rate * 100)).toFixed(0)}%"></span></u>`));
+  const tog = (list, cur, key, names) => list.length < 2 ? '' : `<div class="kft" role="group">${list.map(v => `<button type="button" data-${key}="${esc(v)}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${names[v]}</button>`).join('')}</div>`;
+  const toggles = tog(secs, sel.sec, 'kfsec', { Fonctionnement: 'Fonctionnement', Investissement: 'Investissement' }) + tog(senss, sel.sens, 'kfsens', { 'Dépense': 'Dépenses', Recette: 'Recettes' });
+  const empty = !R.rows.length;
+  return `<section class="kf" id="kf"><p>Chiffres clés${lab ? ' · ' + esc(lab) : ''}${y ? ' · ' + esc(y) : ''}</p>${toggles}${empty ? '<p class="hint">Aucune ligne pour ce choix dans le fichier.</p>' : `<div class="g">${cells.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${M.secDerived ? ' Fonctionnement / investissement et dépenses / recettes déduits du code nature.' : ''}</p>`}</section>`;
+}
+// Partie fixe de l'accueil (catégories), calculée une fois par tableau
+function homeStatic() {
   const all = M.dims.filter(d => !d.secondary && !d.isYear && d.values.length > 1 && d.values.length <= 400);
   const main = all.filter(d => prio(d) < 99).sort((a, b) => prio(a) - prio(b)).slice(0, 4);
   for (const d of all) if (main.length < 4 && !main.includes(d)) main.push(d);
   const rest = all.filter(d => !main.includes(d));
   const lq = d => `Liste des ${plural(d.name).toLowerCase()}`;
   const cats = main.length ? `<section class="sec"><h2>Explorer le tableau</h2><p class="lead">Touchez une catégorie pour voir ses montants.</p><div class="cats">${main.map(d => `<button type="button" data-q="${esc(lq(d))}"><b>${d.values.length}</b><span>${esc(plural(d.name))}</span></button>`).join('')}</div>${rest.length ? `<details class="more"><summary><span><b style="font-weight:600">Autres catégories (${rest.length})</b><small>${esc(rest.slice(0, 4).map(d => plural(d.name).toLowerCase()).join(', '))}${rest.length > 4 ? '…' : ''}</small></span></summary><div class="cnt">${rest.map(d => `<button type="button" data-q="${esc(lq(d))}">${esc(plural(d.name))}<span>${d.values.length}</span></button>`).join('')}</div></details>` : ''}</section>` : '';
-  return { kf, cats };
+  return { cats };
 }
 const ago = ts => { const m = Math.round((Date.now() - ts) / 6e4); if (m < 1) return "à l'instant"; if (m < 60) return `il y a ${m} min`; const h = Math.round(m / 60); if (h < 24) return `il y a ${h} h`; return h < 48 ? 'hier' : new Date(ts).toLocaleDateString('fr-FR'); };
 function home() {
@@ -836,7 +884,7 @@ function home() {
   const st = intros.get(active), qs = myFavs(), rc = myRecent();
   const mine = `<section class="sec"><div class="t"><h2>Mes questions</h2><button type="button" class="edit" data-edit="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Modifier</button></div>${qs.length ? qs.map(q => `<button type="button" class="myq" data-q="${esc(q)}">${esc(q)}</button>`).join('') : '<p class="lead">Aucune question. Touchez Modifier pour en ajouter.</p>'}</section>`;
   const recent = rc.length ? `<section class="sec rec"><h2>Dernières questions</h2><div>${rc.map(r => `<button type="button" data-q="${esc(r.q)}"><b>« ${esc(r.q)} »</b><span>${esc([r.a, ago(r.t)].filter(Boolean).join(' · '))}</span></button>`).join('')}</div></section>` : '';
-  return `<div class="home2">${st.kf}${mine}${st.cats}${recent}<p class="note" style="margin:0">Maintenez le bouton noir, parlez, relâchez : la réponse s'affiche et elle est lue à voix haute.</p></div>`;
+  return `<div class="home2">${kfHtml()}${mine}${st.cats}${recent}<p class="note" style="margin:0">Maintenez le bouton noir, parlez, relâchez : la réponse s'affiche et elle est lue à voix haute.</p></div>`;
 }
 function goHome(push) {
   document.body.classList.remove('ansmode');
@@ -1148,6 +1196,7 @@ $('main').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pin) { const on = togglePin($('cur').dataset.q); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '★ Dans mes questions' : '+ Ajouter à mes questions'; live(on ? 'Ajoutée à Mes questions, sur l\'accueil' : 'Retirée de Mes questions'); return; }
   if (b.dataset.edit) { openSheet('fav'); return; }
+  if (b.dataset.kfsec || b.dataset.kfsens) { const s = kfSel[active]; if (b.dataset.kfsec) s.sec = b.dataset.kfsec; else s.sens = b.dataset.kfsens; $('kf').outerHTML = kfHtml(); return; }
   if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
   else if (b.dataset.q) ask(b.dataset.q);
 });
