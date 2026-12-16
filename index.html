@@ -446,7 +446,7 @@ const E = (() => {
     [/\breport/, ['report']],
     [/\bdm\b|decision modificative/, ['dm']],
     [/\bbudget(e|es|s)?\b(?! primitif| supplementaire)|credits? ouverts?|prevu/, ['budgete', 'budget']],
-    [/\btaux\b|%|pourcentage|realisation|execut|consommation|obtention/, ['%rate']],
+    [/\btaux\b(?! d (evolution|variation|progression|croissance))|realisation|execut|consommation|obtention|(?:%|pourcentage)(?! d (evolution|variation|augmentation|progression|croissance|ecart))/, ['%rate']],
   ];
 
   const DIM_KW = { direction: 'directions?|dir|super gestionnaires?', pole: 'poles?', operation: 'operations?|op', nature: 'natures?|comptes?|articles?', section: 'sections?', sens: 'sens', chapitre: 'chapitres?', fonction: 'fonctions?', service: 'services?' };
@@ -455,7 +455,14 @@ const E = (() => {
   const WORDS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, 'dix sept': 17, 'dix huit': 18, 'dix neuf': 19, vingt: 20 };
   const WRE = new RegExp('\\b(numero|no|n|direction|directions|pole|poles|operation|operations|nature|natures|compte|et|ou|top|les|des|premiers|premieres|derniers|dernieres)\\s+(' + Object.keys(WORDS).sort((a, b) => b.length - a.length).join('|') + ')\\b', 'g');
   // « opération numéro trois » devient « opération numero 3 » (dictée vocale)
-  const spoken = t => { let o; do { o = t; t = t.replace(WRE, (m, k, w) => k + ' ' + WORDS[w]); } while (o !== t); const U = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9 };
+  // Déformations fréquentes de la dictée vocale
+  const DICT = [[/\b(mois|moi|mon|m a|ma|man) dates?\b/g, 'mandate'], [/\bmandater\b/g, 'mandate'], [/\b(mandats?|man dates?)\b/g, 'mandate'], [/\b(m a|ma) date\b/g, 'mandate'],
+    [/\bengager\b/g, 'engage'], [/\ben gage\b/g, 'engage'], [/\b(sole|sold|soldes?)\b/g, 'solde'], [/\b(budget tes?|budget tee)\b/g, 'budgete'], [/\breali ses?\b/g, 'realise'],
+    [/\bpour cent\b/g, 'pourcentage'], [/\b(b p|bebe|bee pee)\b/g, 'bp']];
+  const fixDict = t => DICT.reduce((s, [re, r]) => s.replace(re, r), t);
+  const spoken = t => spoken0(fixDict(t));
+  const spoken0 = t => { let o; do { o = t; t = t.replace(WRE, (m, k, w) => k + ' ' + WORDS[w]); } while (o !== t); const U = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9 };
+
     t = t.replace(/\bdeux mille trente\b/g, '2030').replace(/\bdeux mille vingt (?:et )?(un|deux|trois|quatre|cinq|six|sept|huit|neuf)\b/g, (m, u) => '202' + U[u]).replace(/\bdeux mille vingt\b/g, '2020');
     return t.replace(/\bdeux mille (\d)\b/g, '200$1').replace(/\bdeux mille (\d\d)\b/g, '20$1'); };
 
