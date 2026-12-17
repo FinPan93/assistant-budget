@@ -511,9 +511,9 @@ const E = (() => {
     const KWALL = M.dims.map(kwRe).join('|');
 
     // Liste des valeurs : « liste des financeurs », « quels sont les dispositifs »
-    if (/\b(liste|lister|enumere\w*)\b/.test(t) || (/\b(quels sont|quelles sont|lesquels|lesquelles|noms? des|qui sont les)\b|\bquel(le)?s \w+s\b/.test(t) && !SYN.some(([re, k]) => k[0] !== '%rate' && re.test(t)))) {
+    if (/\b(listes?|lister|enumere\w*)\b/.test(t) || (/\b(quels sont|quelles sont|lesquels|lesquelles|noms? des|qui sont les)\b|\bquel(le)?s \w+s\b/.test(t) && !SYN.some(([re, k]) => k[0] !== '%rate' && re.test(t)))) {
       const ds = M.dims.filter(d => !d.secondary && !d.isYear);
-      const after = t.match(/\b(?:liste|lister|enumere\w*|quels sont|quelles sont|noms? des|qui sont)\s+(?:de |des |les |d )*(?:tous |toutes )?(?:les )?(\w+)/);
+      const after = t.match(/\b(?:listes?|lister|enumere\w*|quels sont|quelles sont|noms? des|qui sont)\s+(?:de |des |les |d )*(?:tous |toutes )?(?:les )?(\w+)/);
       const d = (after && ds.find(d => new RegExp('^(?:' + kwRe(d) + ')$').test(after[1]))) || ds.find(d => new RegExp('\\b(?:' + kwRe(d) + ')\\b').test(t));
       if (d) { res.list = d; res.group = d; }
     }
@@ -1007,7 +1007,9 @@ function listCols() {
   return { a, b: b !== a ? b : null, date: null };
 }
 function listView(d, rowsIn, P) {
-  const { a, b, date } = listCols(), agg = new Map();
+  let { a, b, date } = listCols(); const agg = new Map();
+  // mesure demandée (« montants sollicités ») : affichée à droite à la place de celle par défaut
+  if (P && !P.allMeasures && !P.rate && P.measures[0] && P.measures[0] !== a) { if (b === P.measures[0]) b = null; a = P.measures[0]; }
   const toD = s => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
   for (const r of rowsIn || M.data) {
     const k = r[d.i] || 'Non renseigné', g = agg.get(k) || { a: 0, b: 0, dt: null };
@@ -1024,7 +1026,7 @@ function listView(d, rowsIn, P) {
   const said = `${rows.length} ${art}${sfilt ? ' pour ' + sfilt : ''} : ${rows.slice(0, 12).map(([k]) => sayVal(shortName(k)).toLowerCase()).join(', ')}${rows.length > 12 ? `, et ${rows.length - 12} autres à l'écran` : ''}.`;
   const second = g => b ? `${esc(b.name)} : <b class="${g.b < 0 ? 'neg' : ''}" style="font-weight:600">${eur0(g.b)}</b>` : date ? (g.dt ? 'Payé le ' + g.dt.toLocaleDateString('fr-FR') : 'Pas encore payé') : '';
   const h = `<div class="ans"><small>Liste · ${esc(d.name)}${filt ? ' · ' + esc(filt) : ''} · classés par ${esc(a ? a.name.toLowerCase() : '')}</small><div class="big">${rows.length}<i>${esc(art)}</i></div><p class="said">« ${esc(said)} »</p></div>
-<ul class="list">${rows.map(([k, g]) => `<li class="${g.a < 0 ? 'n' : ''}"><em></em><button type="button" data-q="${esc((P && P.forced ? '' : P ? P.q.replace(/^.*?\b(liste|lister|quels sont|quelles sont)\b[^,]*/i, '') + ' ' : '') + d.name + ' « ' + k + ' »')}" style="text-align:left;min-height:32px">${esc(disp(k))}${second(g) ? `<br><span class="note" style="margin:0">${second(g)}</span>` : ''}</button><b>${a ? eur0(g.a) : ''}</b>${bar(g.a, max)}</li>`).join('')}</ul>
+<ul class="list">${rows.map(([k, g]) => `<li class="${g.a < 0 ? 'n' : ''}"><em></em><button type="button" data-q="${esc((P && P.forced ? '' : P ? P.q.replace(/^.*?\b(listes?|lister|quels sont|quelles sont)\b[^,]*/i, '') + ' ' : '') + d.name + ' « ' + k + ' »')}" style="text-align:left;min-height:32px">${esc(disp(k))}${second(g) ? `<br><span class="note" style="margin:0">${second(g)}</span>` : ''}</button><b>${a ? eur0(g.a) : ''}</b>${bar(g.a, max)}</li>`).join('')}</ul>
 <p class="note">Montant à droite : ${esc(a ? a.name.toLowerCase() : '')}${b ? ' ; dessous : ' + esc(b.name.toLowerCase()) : date ? ' ; dessous : date du dernier paiement' : ''}. Touchez un nom pour voir tous ses montants.</p>`;
   return { h, said };
 }
