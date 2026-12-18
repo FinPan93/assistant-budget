@@ -160,6 +160,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .acts2{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px 0}
 .acts2 button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--rule);font:600 13.5px Inter}
 .acts2 button.on{border-color:var(--ink);background:var(--soft)}
+.ctx{display:flex;align-items:center;gap:8px;margin:10px 14px 0;padding:8px 8px 8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--soft);font-size:13px}.ctx span{flex:1;min-width:0}.ctx span small{display:block;font-size:11.5px;color:var(--mute)}.ctx button{flex:none;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:17px;cursor:pointer}.ctx button:hover{background:var(--rule)}
 .fresh{font-size:12px;margin:10px 0 0;color:#26332b}
 .fresh.old{color:#9c2500;font-weight:600}
 .src.old{color:var(--neg);font-weight:600}
@@ -668,12 +669,6 @@ const E = (() => {
     }
 
     // Suite de la question précédente (« la même opération », « et pour 2025 ? »)
-    if (prev && /\b(meme|memes|idem|celle ci|celui ci|aussi)\b|^\s*(et|pour)\b/.test(norm(q))) {
-      for (const [k, v] of Object.entries(prev.filters)) if (!(k in res.filters) && v && (!res.group || res.group.name !== k)) res.filters[k] = v;
-      if (!res.years.length) res.years = prev.years.slice();
-      if (!res.measures.length && !res.rate) { res.measures = prev.measures.slice(); res.rate = prev.rate; }
-      res.followed = true;
-    }
     // Axe cité sans valeur reconnue (« direction xx »)
     for (const d of M.dims) {
       if (d.isYear || d.secondary || res.filters[d.name] !== undefined || res.group === d || (res.ambiguous && res.ambiguous.dim === d.name) || (res.cross && res.cross.some(o => o.dim === d.name))) continue;
@@ -691,6 +686,30 @@ const E = (() => {
     if (M.sensDim && !res.filters[M.sensDim.name]) { const w = /\brecettes?\b/.test(t) ? 'Recette' : /\bdepenses?\b/.test(t) ? 'Dépense' : null; if (w) res.filters[M.sensDim.name] = [w]; }
     if (M.secDim && !res.filters[M.secDim.name]) { const w = /\bfonctionnement\b/.test(t) ? 'Fonctionnement' : /\binvestissements?\b/.test(t) ? 'Investissement' : null; if (w) res.filters[M.secDim.name] = [w]; }
     if (M.mvtDim && !res.filters[M.mvtDim.name]) { const w = /\b(reel|reels|reelle|reelles)\b/.test(t) ? 'Réel' : /\b(d ordre|ordres?)\b/.test(t) ? 'Ordre' : null; if (w) res.filters[M.mvtDim.name] = [w]; }
+    // Mode conversation : la question reprend le contexte de la précédente (montant, filtres, année, regroupement),
+    // sauf ce qu'elle change, ou si elle repart de zéro (« nouvelle question », « tout le budget »)
+    const nq = norm(q);
+    const reset = /\b(nouvelle question|nouveau sujet|recommence\w*|tout le (budget|tableau)|en tout|au total)\b/.test(nq);
+    const explicit = /\b(meme|memes|idem|celle ci|celui ci|aussi|compare\w*|comparaison|par rapport|evolution|ecart|difference|variation|versus|vs)\b|^\s*(et|pour|puis|maintenant|alors|ok)\b/.test(nq);
+    const SPECIAL = new Set([M.secDim, M.sensDim, M.mvtDim].filter(Boolean).map(d => d.name));
+    // Relance = mot de liaison (« et… », « compare… », « même… ») ou question courte sans sujet propre (« le budgété ? », « en 2025 », « par pôle »)
+    const ownSubject = Object.keys(res.filters).some(k => !SPECIAL.has(k));
+    const parts = (res.measures.length || res.rate ? 1 : 0) + (res.years.length ? 1 : 0) + (res.group ? 1 : 0) + (Object.keys(res.filters).some(k => SPECIAL.has(k)) ? 1 : 0);
+    const unsure = res.cross || res.ambiguous || (res.miss && res.miss.length);
+    const fragment = !ownSubject && !unsure && !res.rank && parts <= 1;
+    const touched = new Set([res.ambiguous && res.ambiguous.dim, ...(res.miss || []).map(x => x.dim), ...(res.cross || []).map(o => o.dim)].filter(Boolean));
+    if (prev && !prev.list && !reset && !res.list && (explicit || fragment) && !(prev.cross || prev.ambiguous || (prev.miss && prev.miss.length))) {
+      const ownMeasure = res.measures.length || res.rate;
+      for (const [k, v] of Object.entries(prev.filters)) if (!(k in res.filters) && !touched.has(k) && v && (!res.group || res.group.name !== k)) res.filters[k] = v;
+      const cmpWord = /\b(compare\w*|comparaison|par rapport|evolution|ecart|difference|variation|versus|vs)\b/.test(nq);
+      if (!res.years.length) res.years = prev.years.slice();
+      else if (cmpWord && res.years.length === 1 && prev.years.length && !prev.years.includes(res.years[0])) res.years = [...new Set([...prev.years, ...res.years])].sort();
+      if (cmpWord && res.years.length >= 2) res.compare = true;
+      if (prev.compare && res.years.length >= 2 && res.years.join() === prev.years.join()) res.compare = true;
+      if (!res.measures.length && !res.rate) { res.measures = prev.measures.slice(); res.rate = prev.rate; res.allMeasures = prev.allMeasures; }
+      if ((fragment || !ownMeasure) && !res.group && prev.group && prev.group !== yc && !prev.rank) res.group = prev.group;
+      res.followed = true;
+    }
     if (!res.group && res.years.length >= 2 && yc) res.group = yc;
     if (res.compare && res.group === yc) res.group = null;
     if (res.rank && !res.measures.length && !res.rate) res.measures = [M.measures.find(c => c.n.startsWith('mandat')) || M.measures[0]];
@@ -778,7 +797,7 @@ const idb = (mode, fn) => new Promise((ok, ko) => { try { const o = indexedDB.op
 const dbSet = (k, v) => idb('readwrite', st => st.put(v, k)).then(() => true, () => store.set(k, typeof v === 'string' ? v : JSON.stringify(v)));
 const dbGet = k => idb('readonly', st => st.get(k)).then(v => v ?? store.get(k), () => store.get(k));
 
-let tables = [], active = null, M = null, prev = null, lastSaid = '', lastStop = null;
+let tables = [], active = null, M = null, prev = null, ctxHtml = '', lastSaid = '', lastStop = null;
 const cache = new Map();
 const DEMO = { id: 'demo', name: 'Exemple', file: 'fichier anonymisé', date: '', text: SAMPLE, demo: true };
 
@@ -1144,7 +1163,7 @@ function pushHistory() {
 }
 function show(q, html, said, pin) {
   pushHistory();
-  const c = $('cur'); c.dataset.q = q; c.dataset.said = said; c.innerHTML = `<p class="q">Vous : <b>« ${esc(q)} »</b></p>` + html;
+  const c = $('cur'); c.dataset.q = q; c.dataset.said = said; c.innerHTML = `<p class="q">Vous : <b>« ${esc(q)} »</b></p>` + ctxHtml + html; ctxHtml = '';
   const card = c.querySelector('.ans'); if (card) { card.insertAdjacentHTML('beforeend', fresh()); if (pin) card.insertAdjacentHTML('afterend', pinBtn(q)); }
   if (!document.body.classList.contains('ansmode')) { document.body.classList.add('ansmode'); try { history.pushState({ ans: 1 }, ''); } catch {} }
   const big = c.querySelector('.ans .big'), sub = c.querySelector('.ans .sub');
@@ -1167,6 +1186,8 @@ function ask(q, forced) {
   q = (q || '').trim(); if (!q || !M) return;
   if (!forced) q = switchTable(q);
   const P = E.parse(M, q, forced ? prev && prev.prev : prev, forced); prev = P;
+  // Mode conversation : rappel du contexte repris de la question précédente, avec une croix pour repartir de zéro
+  ctxHtml = P.followed ? `<div class="ctx"><span><small>Contexte repris de la question précédente</small>${esc([...Object.values(P.filters).map(v => v.length > 1 ? v.map(disp).join(' + ') : disp(v[0])), P.years.join(P.compare ? ' vs ' : ', '), P.group ? 'par ' + P.group.name.toLowerCase().replace(/s$/, '') : ''].filter(Boolean).join(' · ') || 'tout le tableau')}</span><button type="button" data-ctxreset="1" aria-label="Effacer le contexte et repartir de zéro" title="Repartir de zéro">✕</button></div>` : '';
   const stop = stopSpeech(P);
   if (stop) {
     lastStop = P;
@@ -1316,6 +1337,7 @@ $('main').addEventListener('click', e => {
   if (b.dataset.edit) { openSheet('fav'); return; }
   if (b.dataset.band) { band()[b.dataset.band] = b.dataset.v; rerenderHome(); return; }
   if (b.dataset.cards) { openSheet('cards'); return; }
+  if (b.dataset.ctxreset) { prev = null; const x = b.closest('.ctx'); if (x) x.remove(); live('Contexte effacé : la prochaine question repart de zéro'); return; }
   if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
   else if (b.dataset.q) ask(b.dataset.q);
 });
