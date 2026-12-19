@@ -283,6 +283,12 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .ai{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}.ai b{font-weight:600}
 .ab{display:flex;flex-direction:column;gap:8px;padding:0 0 14px}
 @media(prefers-reduced-motion:reduce){.acc>summary::after{transition:none}}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;column-gap:4px}
+.wi{width:44px;height:44px;display:grid;place-items:center;color:var(--mute);border-radius:999px}.wi svg{width:20px;height:20px}
+.wi[aria-expanded=true]{color:var(--ink);background:var(--soft)}
+.pop{grid-column:1/3;display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:2px 0 8px;padding:10px 12px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-size:13px;position:relative}
+.pop::before{content:"";position:absolute;top:-6px;right:16px;border:6px solid transparent;border-top:0;border-bottom-color:var(--btn)}
+.pop b{font:700 13.5px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;text-align:right}.pop b.neg{color:light-dark(#ff9b80,#c4320a)}
 </style>
 </head>
 <body>
@@ -1088,6 +1094,9 @@ const DRILL = ['direction', 'pole', 'operation', 'nature'];
 let accOpen = {}; try { accOpen = JSON.parse(store.get('cb-acc') || '{}') || {}; } catch {}
 const acc = (key, title, info, body) => `<details class="acc" data-acc="${key}"${accOpen[key] ? ' open' : ''}><summary><span class="at"><h2>${esc(title)}</h2>${info ? `<span class="ai">${info}</span>` : ''}</span></summary><div class="ab">${body}</div></details>`;
 const nextDim = d => { const k = DRILL.indexOf(d.kw); if (k >= 0) for (const kw of DRILL.slice(k + 1)) { const x = dimKw(kw); if (x && x !== d) return x; } const cs = mainCards(), j = cs.indexOf(d); return cs[j + 1] || cs.find(x => x !== d); };
+// Libellé + code entre parenthèses : « Fête du personnel (OP12) »
+const codeOf = v => { const m = String(v).match(/^\s*(?:N\s*[°º]?\s*)?([^\s]*[\d_][^\s]*)\s+[-–:]\s+/i); return m ? m[1] : ''; };
+const withCode = v => { const s = disp(v), c = codeOf(v); return c && !String(s).includes(c) ? `${s} (${c})` : s; };
 const exactQ = (d, v) => `« ${v} »`; // valeur exacte seule : le moteur retrouve son axe
 const warnIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 const lowIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
@@ -1139,8 +1148,25 @@ function watchView(j) {
   const what = od ? (ops.length > 1 ? plural(od.name) : od.name.replace(/s$/, '')).toLowerCase() : (ops.length > 1 ? 'lignes' : 'ligne');
   const said = `${sayVal(shortName(gg.pole || gg.dir))}${gg.pole && gg.dir ? ', ' + sayVal(shortName(gg.dir)).toLowerCase() : ''} : ${ops.length} ${what} en négatif, pour ${sayNum(gg.s)}. ${ops.slice(0, 5).map(o => `${sayVal(shortName(o.op)).toLowerCase()}, ${sayNum(o.d)}`).join(' ; ')}${ops.length > 5 ? " ; les autres sont à l'écran" : ''}.`;
   const html = `<div class="ans"><small>${esc(X.dis.name)} négatif · ${gg.pole && gg.dir ? esc(disp(gg.dir)) + ' · ' : ''}${esc(name)}${bandLabel() ? ' · ' + esc(bandLabel()) : ''}</small><div class="big">${ops.length}<i>${esc(what)} en négatif</i></div><div class="sub">${eur0(gg.s)}</div><p class="said">« ${esc(said)} »</p></div>
-<ul class="list">${ops.map(o => `<li class="n"><em></em><button type="button" data-q="${esc(od ? `${X.dis.name}, « ${o.op} », ${suf}` : q)}" style="text-align:left;min-height:32px">${esc(od ? disp(o.op) : 'Ligne')}${X.base ? `<br><span class="note" style="margin:0">${esc(X.baseName)} : ${eur0(o.b)}</span>` : ''}</button><b class="neg">${eur0(o.d)}</b>${bar(o.d, max)}</li>`).join('')}</ul>
+<ul class="list">${ops.map(o => `<li class="n"><em></em><button type="button" data-q="${esc(od ? `${X.dis.name}, « ${o.op} », ${suf}` : q)}" style="text-align:left;min-height:32px">${esc(od ? withCode(o.op) : 'Ligne')}${X.base ? `<br><span class="note" style="margin:0">${esc(X.baseName)} : ${eur0(o.b)}</span>` : ''}</button><b class="neg">${eur0(o.d)}</b>${bar(o.d, max)}</li>`).join('')}</ul>
 <p class="note">Montant à droite : ${esc(X.dis.name.toLowerCase())} cumulé de l'opération. Touchez une opération pour le détail.</p>`;
+  show(q, html, said, true);
+}
+// Pôle touché dans « Où va l'argent » : ses opérations, budgété croissant
+function wherePoleView(v) {
+  const X = roles(), pd = dimKw('pole'), od = dimKw('operation'), suf = bandSuffix(), R = runQ(suf);
+  if (!R || !pd || !od || !X.base) return;
+  const agg = new Map();
+  for (const r of R.rows) { if ((r[pd.i] || 'Non renseigné') !== v) continue; const k = r[od.i] || 'Non renseigné'; if (!agg.has(k)) agg.set(k, []); agg.get(k).push(r); }
+  const ops = [...agg].map(([k, rs]) => ({ k, rs, b: sumRows(rs, X.base), m: X.dark ? sumRows(rs, X.dark) : 0, r: rateOf(X, rs) })).sort((a, b) => a.b - b.b);
+  const max = Math.max(...ops.map(o => Math.abs(o.b)), 1), tot = ops.reduce((a, o) => a + o.b, 0), rt = rateOf(X, R.rows.filter(r => (r[pd.i] || 'Non renseigné') === v));
+  const q = `${X.base.name} par ${od.kw}, « ${v} », ${suf}`;
+  try { prev = E.parse(M, q, null); } catch {}
+  const what = ops.length > 1 ? plural(od.name).toLowerCase() : od.name.toLowerCase().replace(/s$/, '');
+  const said = `${sayVal(shortName(v))} : ${ops.length} ${what}, ${sayNum(tot)} ${X.baseName.toLowerCase()}s${rt != null ? `, ${M.rateLabel.toLowerCase()} ${Math.round(rt * 100)} pour cent` : ''}.`;
+  const html = `<div class="ans"><small>${esc(X.baseName)} par ${esc(od.name.toLowerCase())} · ${esc(disp(v))}${bandLabel() ? ' · ' + esc(bandLabel()) : ''} · du plus petit au plus grand</small><div class="big">${ops.length}<i>${esc(what)}</i></div><div class="sub">${eur0(tot)}${rt != null ? ' · ' + pct(rt) : ''}</div><p class="said">« ${esc(said)} »</p></div>
+<ul class="list">${ops.map(o => `<li><em></em><button type="button" data-q="${esc(`${X.base.name}, « ${o.k} », ${suf}`)}" style="text-align:left;min-height:32px">${esc(withCode(o.k))}${X.dark ? `<br><span class="note" style="margin:0">${esc(X.rec ? 'Titré' : X.darkName)} : ${eur0(o.m)}${o.r != null ? ' · ' + pct(o.r) : ''}</span>` : ''}</button><b>${eur0(o.b)}</b>${bar(o.b, max)}</li>`).join('')}</ul>
+<p class="note">Montant à droite : ${esc(X.baseName.toLowerCase())} ; dessous : ${esc((X.rec ? 'titré' : X.darkName).toLowerCase())} et ${esc(M.rateLabel.toLowerCase())}. Touchez une opération pour le détail.</p>`;
   show(q, html, said, true);
 }
 // Où va l'argent : barres classées, longueur = base, couches = exécution
@@ -1163,7 +1189,11 @@ function whereHtml() {
   const max = Math.max(...top.map(o => o.b), 1);
   const tabs = ds.length > 1 ? `<div class="wt" role="group">${ds.map((x, j) => `<button type="button" data-where="${j}" class="${j === k ? 'on' : ''}" aria-pressed="${j === k}">${esc(plural(x.name))}</button>`).join('')}</div>` : '';
   const legend = X.subv ? 'Longueur = sollicité · bleu clair = notifié · bleu foncé = perçu' : X.light ? `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()} · bleu clair = ${X.lightName.toLowerCase()}` : `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()}`;
-  const li = o => { const r = rateOf(X, o.rs); return `<button type="button" class="wr${o.other ? ' o' : ''}" data-q="${esc(o.q)}"><span class="wl"><span>${esc(o.other ? o.v : disp(o.v))}</span><b>${eurS(o.b)}${r != null ? ' · ' + Math.round(r * 100) + ' %' : ''}</b></span>${o.other ? '' : `<span class="wb" style="width:${Math.max(2, o.b / max * 100).toFixed(1)}%">${layers(X, o.rs, 'bb')}</span>`}</button>`; };
+  // Bulle « exécuté » : budgété, engagé, mandaté, disponible, taux de la ligne
+  const pop = o => { const v = c => c ? sumRows(o.rs, c) : null, r = rateOf(X, o.rs), cells = X.subv ? [[X.baseName, v(X.base)], [X.lightName, v(X.light)], [X.darkName, v(X.dark)]] : [[X.baseName, v(X.base)], X.light ? [X.lightName, v(X.light)] : null, [X.rec ? 'Titré' : `Exécuté (${(X.dark ? X.dark.name : '').toLowerCase()})`, v(X.dark)], X.dis ? [X.dis.name, v(X.dis)] : null].filter(Boolean);
+    return `<div class="pop" hidden>${cells.filter(([, x]) => x != null).map(([l, x]) => `<span>${esc(l)}</span><b class="${x < 0 ? 'neg' : ''}">${eur0(x)}</b>`).join('')}${r != null ? `<span>${esc(X.subv ? M.rateLabel : X.rec ? 'Taux de titrage' : M.rateLabel)}</span><b>${pct(r)}</b>` : ''}</div>`; };
+  const li = o => { const r = rateOf(X, o.rs), act = !o.other && d.kw === 'pole' && dimKw('operation') ? `data-wpole="${esc(o.v)}"` : `data-q="${esc(o.q)}"`;
+    return `<div class="wrow"><button type="button" class="wr${o.other ? ' o' : ''}" ${act}><span class="wl"><span>${esc(o.other ? o.v : disp(o.v))}</span><b>${eurS(o.b)}${r != null ? ' · ' + Math.round(r * 100) + ' %' : ''}</b></span>${o.other ? '' : `<span class="wb" style="width:${Math.max(2, o.b / max * 100).toFixed(1)}%">${layers(X, o.rs, 'bb')}</span>`}</button><button type="button" class="wi" data-pop="1" aria-expanded="false" aria-label="Exécuté : ${esc(o.other ? o.v : disp(o.v))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>${pop(o)}</div>`; };
   return `<div class="where">${acc('where', X.subv ? 'Où vont les demandes' : "Où va l'argent", esc(`${plural(d.name)} : ${top.length ? disp(top[0].v) + ' en tête' : ''}`), `${tabs}<p class="lead">${esc(legend)}</p>${rows.map(li).join('')}`)}</div>`;
 }
 // Explorer : 4 cartes (choisies dans les Réglages, sinon les axes principaux), comptées avec les filtres du bandeau
@@ -1527,6 +1557,8 @@ $('main').addEventListener('click', e => {
   if (b.dataset.band) { band()[b.dataset.band] = b.dataset.v; rerenderHome(); return; }
   if (b.dataset.where != null) { whereSel[active] = +b.dataset.where; rerenderHome(); return; }
   if (b.dataset.watch != null) { watchView(b.dataset.watch); return; }
+  if (b.dataset.wpole != null) { wherePoleView(b.dataset.wpole); return; }
+  if (b.dataset.pop) { const pp = b.nextElementSibling, open = pp.hidden; for (const x of $('main').querySelectorAll('.pop:not([hidden])')) { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); } pp.hidden = !open; b.setAttribute('aria-expanded', String(open)); return; }
   if (b.dataset.cards) { openSheet('cards'); return; }
   if (b.dataset.ctxreset) { prev = null; const x = b.closest('.ctx'); if (x) x.remove(); live('Contexte effacé : la prochaine question repart de zéro'); return; }
   if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
