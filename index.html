@@ -1101,15 +1101,23 @@ function watchHtml() {
   const nd = nextDim(g), suf = bandSuffix(), items = [];
   let negInfo = '';
   if (X.dis) {
-    const neg = new Map();
-    // Direction du pôle (la plus fréquente parmi ses lignes) affichée sous son nom
-    const dd = g.kw !== 'direction' ? dimKw('direction') : null;
-    for (const r of R.rows) if (r[X.dis.i] < -0.005) { const k = r[g.i] || 'Non renseigné', o = neg.get(k) || { s: 0, n: 0, dirs: new Map() }; o.s += r[X.dis.i]; o.n++; if (dd && r[dd.i]) o.dirs.set(r[dd.i], (o.dirs.get(r[dd.i]) || 0) + 1); neg.set(k, o); }
-    for (const o of neg.values()) o.dir = [...o.dirs].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
-    negInfo = neg.size ? `<b class="neg">${neg.size} ${esc((neg.size > 1 ? plural(g.name) : g.name).toLowerCase())} en négatif · ${eurS([...neg.values()].reduce((a, o) => a + o.s, 0))}</b>` : '';
-    for (const [k, o] of [...neg].sort((a, b) => a[1].s - b[1].s).slice(0, 5))
-      items.push(`<button type="button" class="w n" data-watch="${esc(k)}">${warnIco}<span><b>${esc(disp(k))}</b><small>${o.dir ? esc(disp(o.dir)) + ' · ' : ''}${o.n} ligne${o.n > 1 ? 's' : ''} en négatif</small></span><em>${eurS(o.s)}</em></button>`);
-    if (neg.size > 5) items.push(`<p class="lead">et ${neg.size - 5} autre${neg.size > 6 ? 's' : ''} ${esc(plural(g.name).toLowerCase())} avec des lignes en ${esc(X.dis.name.toLowerCase())} négatif.</p>`);
+    // Opérations en négatif (disponible cumulé de l'opération < 0), regroupées par direction et pôle
+    const dd = dimKw('direction'), pd = dimKw('pole'), od = dimKw('operation');
+    const ops = new Map();
+    R.rows.forEach((r, idx) => {
+      const dir = dd ? r[dd.i] || '' : '', pole = pd ? r[pd.i] || '' : '', op = od ? r[od.i] || 'Non renseigné' : String(idx);
+      const key = dir + '\u0001' + pole + '\u0001' + op, o = ops.get(key) || { dir, pole, op, d: 0, b: 0 };
+      o.d += r[X.dis.i]; o.b += X.base ? r[X.base.i] : 0; ops.set(key, o);
+    });
+    const grp = new Map();
+    for (const o of ops.values()) if (o.d < -0.005 && !(od && /^\s*(?:\S+\s+[-–]\s+)?(pas d|non renseign|sans )/i.test(o.op))) { const key = o.dir + '\u0001' + o.pole, gg = grp.get(key) || { dir: o.dir, pole: o.pole, s: 0, ops: [] }; gg.s += o.d; gg.ops.push(o); grp.set(key, gg); }
+    const list = [...grp.values()].sort((x, y) => x.s - y.s);
+    watchGroups = list;
+    const what = od ? plural(od.name).toLowerCase() : 'lignes', one = od ? od.name.toLowerCase().replace(/s$/, '') : 'ligne';
+    list.slice(0, 5).forEach((gg, j) => items.push(`<button type="button" class="w n" data-watch="${j}">${warnIco}<span><b>${esc(disp(gg.pole || gg.dir || 'Non renseigné'))}</b><small>${gg.pole && gg.dir ? esc(disp(gg.dir)) + ' · ' : ''}${gg.ops.length} ${esc(gg.ops.length > 1 ? what : one)} en négatif</small></span><em>${eurS(gg.s)}</em></button>`));
+    if (list.length > 5) items.push(`<p class="lead">et ${list.length - 5} autre${list.length > 6 ? 's' : ''} pôle${list.length > 6 ? 's' : ''} avec des ${esc(what)} en négatif.</p>`);
+    const nOps = list.reduce((a, gg) => a + gg.ops.length, 0);
+    negInfo = nOps ? `<b class="neg">${nOps} ${esc(nOps > 1 ? what : one)} en négatif · ${eurS(list.reduce((a, gg) => a + gg.s, 0))}</b>` : '';
   }
   // Taux le plus bas parmi les groupes qui pèsent au moins 3 % du total
   const all = rateOf(X, R.rows), B = sumRows(R.rows, X.base), grp = new Map();
@@ -1120,23 +1128,19 @@ function watchHtml() {
   const nb = items.filter(s => s.startsWith('<button')).length;
   return `<div class="watch">${acc('watch', 'À surveiller', negInfo || (nb ? `${nb} point${nb > 1 ? 's' : ''}` : 'Rien à signaler'), `${items.length ? items.join('') : `<p class="lead">Rien à signaler : aucune ligne en ${esc((X.dis ? X.dis.name : 'disponible').toLowerCase())} négatif.</p>`}`)}</div>`;
 }
-// Pôle en négatif touché : ses opérations, du disponible le plus négatif au plus positif, sans les disponibles à 0
-function watchView(v) {
-  const X = roles(), g = dimKw('pole') || dimKw('direction') || mainCards()[0], suf = bandSuffix(), R = runQ(suf);
-  if (!R || !X.dis || !g) return;
-  const od = dimKw('operation') && dimKw('operation') !== g ? dimKw('operation') : nextDim(g);
-  const agg = new Map();
-  for (const r of R.rows) { if ((r[g.i] || 'Non renseigné') !== v) continue; const k = (od ? r[od.i] : '') || 'Non renseigné', o = agg.get(k) || { d: 0, b: 0 }; o.d += r[X.dis.i]; o.b += X.base ? r[X.base.i] : 0; agg.set(k, o); }
-  const rows = [...agg].filter(([, o]) => Math.abs(o.d) >= 0.005).sort((a, b) => a[1].d - b[1].d);
-  const negs = rows.filter(([, o]) => o.d < 0), tot = negs.reduce((a, [, o]) => a + o.d, 0), max = Math.max(...rows.map(([, o]) => Math.abs(o.d)), 1);
-  const q = `${X.dis.name} par ${od ? od.kw : 'nature'}, « ${v} », ${suf}`;
+// Pôle touché dans « À surveiller » : ses opérations en négatif, de la plus négative à la moins négative
+let watchGroups = [];
+function watchView(j) {
+  const gg = watchGroups[+j], X = roles(), suf = bandSuffix(), od = dimKw('operation');
+  if (!gg || !X.dis) return;
+  const name = disp(gg.pole || gg.dir || 'Non renseigné'), ops = [...gg.ops].sort((a, b) => a.d - b.d), max = Math.max(...ops.map(o => Math.abs(o.d)), 1);
+  const q = `${X.dis.name} par ${od ? od.kw : 'nature'}, « ${gg.pole || gg.dir} », ${suf}`;
   try { prev = E.parse(M, q, null); } catch {}
-  const art = od ? plural(od.name).toLowerCase() : 'lignes', art1 = negs.length === 1 ? (od ? od.name.toLowerCase().replace(/s$/, '') : 'ligne') : art, dn = X.dis.name.toLowerCase();
-  const said = negs.length ? `${sayVal(shortName(v))} : ${negs.length} ${art1} en négatif, pour ${sayNum(tot)}. ${negs.slice(0, 5).map(([k, o]) => `${sayVal(shortName(k)).toLowerCase()}, ${sayNum(o.d)}`).join(' ; ')}${negs.length > 5 ? " ; les autres sont à l'écran" : ''}.` : `${sayVal(shortName(v))} : aucune ligne en négatif.`;
-  const hidden = agg.size - rows.length;
-  const html = `<div class="ans"><small>${esc(X.dis.name)} · ${esc(disp(v))}${bandLabel() ? ' · ' + esc(bandLabel()) : ''} · du plus négatif au plus positif</small><div class="big">${negs.length}<i>${esc(art1)} en négatif</i></div><div class="sub">${eur0(tot)}</div><p class="said">« ${esc(said)} »</p></div>
-<ul class="list">${rows.map(([k, o]) => `<li class="${o.d < 0 ? 'n' : ''}"><em></em><button type="button" data-q="${esc(`${X.dis.name}, « ${k} », ${suf}`)}" style="text-align:left;min-height:32px">${esc(disp(k))}${X.base ? `<br><span class="note" style="margin:0">${esc(X.baseName)} : ${eur0(o.b)}</span>` : ''}</button><b class="${o.d < 0 ? 'neg' : ''}">${eur0(o.d)}</b>${bar(o.d, max)}</li>`).join('')}</ul>
-<p class="note">Montant à droite : ${esc(dn)}${X.base ? ' ; dessous : ' + esc(X.baseName.toLowerCase()) : ''}.${hidden ? ` ${hidden} ${esc(art)} à ${esc(dn)} nul non affiché${hidden > 1 ? 's' : ''}.` : ''} Touchez un nom pour le détail.</p>`;
+  const what = od ? (ops.length > 1 ? plural(od.name) : od.name.replace(/s$/, '')).toLowerCase() : (ops.length > 1 ? 'lignes' : 'ligne');
+  const said = `${sayVal(shortName(gg.pole || gg.dir))}${gg.pole && gg.dir ? ', ' + sayVal(shortName(gg.dir)).toLowerCase() : ''} : ${ops.length} ${what} en négatif, pour ${sayNum(gg.s)}. ${ops.slice(0, 5).map(o => `${sayVal(shortName(o.op)).toLowerCase()}, ${sayNum(o.d)}`).join(' ; ')}${ops.length > 5 ? " ; les autres sont à l'écran" : ''}.`;
+  const html = `<div class="ans"><small>${esc(X.dis.name)} négatif · ${gg.pole && gg.dir ? esc(disp(gg.dir)) + ' · ' : ''}${esc(name)}${bandLabel() ? ' · ' + esc(bandLabel()) : ''}</small><div class="big">${ops.length}<i>${esc(what)} en négatif</i></div><div class="sub">${eur0(gg.s)}</div><p class="said">« ${esc(said)} »</p></div>
+<ul class="list">${ops.map(o => `<li class="n"><em></em><button type="button" data-q="${esc(od ? `${X.dis.name}, « ${o.op} », ${suf}` : q)}" style="text-align:left;min-height:32px">${esc(od ? disp(o.op) : 'Ligne')}${X.base ? `<br><span class="note" style="margin:0">${esc(X.baseName)} : ${eur0(o.b)}</span>` : ''}</button><b class="neg">${eur0(o.d)}</b>${bar(o.d, max)}</li>`).join('')}</ul>
+<p class="note">Montant à droite : ${esc(X.dis.name.toLowerCase())} cumulé de l'opération. Touchez une opération pour le détail.</p>`;
   show(q, html, said, true);
 }
 // Où va l'argent : barres classées, longueur = base, couches = exécution
