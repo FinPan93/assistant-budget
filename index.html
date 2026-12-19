@@ -1073,7 +1073,9 @@ function tilesHtml() {
   const capTxt = PY && ys.length >= 2 ? (X.subv ? `Écart avec ${py || 'l\'année précédente'} et courbe de ${ys[0]} à ${ys.at(-1)}, mêmes filtres.` : `BP et budgété : écart avec ${py || 'l\'année précédente'} et courbe de ${ys[0]} à ${ys.at(-1)}. Pas de comparaison pour l'exécution : l'année en cours n'est pas terminée.`) : '';
   return `<section class="sec"><div class="tiles">${tiles.join('')}</div>${capTxt ? `<p class="lead">${esc(capTxt)}</p>` : ''}</section>`;
 }
-const nextDim = d => { const cs = mainCards(), k = cs.indexOf(d); return cs[k + 1] || cs.find(x => x !== d); };
+// Niveau du dessous : direction › pôle › opération › nature (sinon la carte Explorer suivante)
+const DRILL = ['direction', 'pole', 'operation', 'nature'];
+const nextDim = d => { const k = DRILL.indexOf(d.kw); if (k >= 0) for (const kw of DRILL.slice(k + 1)) { const x = dimKw(kw); if (x && x !== d) return x; } const cs = mainCards(), j = cs.indexOf(d); return cs[j + 1] || cs.find(x => x !== d); };
 const exactQ = (d, v) => `« ${v} »`; // valeur exacte seule : le moteur retrouve son axe
 const warnIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 const lowIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
@@ -1082,14 +1084,15 @@ function watchHtml() {
   if (subv()) return '';
   const X = roles(); if (X.rec || !X.base) return '';
   const R = runQ(bandSuffix()); if (!R || !R.rows.length) return '';
-  const g = dimKw('direction') || mainCards()[0]; if (!g) return '';
+  // Regroupement par pôle (sinon direction) ; toucher = disponible par opération
+  const g = dimKw('pole') || dimKw('direction') || mainCards()[0]; if (!g) return '';
   const nd = nextDim(g), suf = bandSuffix(), items = [];
   if (X.dis) {
     const neg = new Map();
     for (const r of R.rows) if (r[X.dis.i] < -0.005) { const k = r[g.i] || 'Non renseigné', o = neg.get(k) || { s: 0, n: 0 }; o.s += r[X.dis.i]; o.n++; neg.set(k, o); }
-    for (const [k, o] of [...neg].sort((a, b) => a[1].s - b[1].s).slice(0, 3))
+    for (const [k, o] of [...neg].sort((a, b) => a[1].s - b[1].s).slice(0, 5))
       items.push(`<button type="button" class="w n" data-q="${esc(`${X.dis.name} par ${nd ? nd.kw : 'nature'}, ${exactQ(g, k)}, ${suf}`)}">${warnIco}<span><b>${esc(disp(k))}</b><small>${esc(X.dis.name)} négatif · ${o.n} ligne${o.n > 1 ? 's' : ''}</small></span><em>${eurS(o.s)}</em></button>`);
-    if (neg.size > 3) items.push(`<p class="lead">et ${neg.size - 3} autre${neg.size > 4 ? 's' : ''} ${esc(plural(g.name).toLowerCase())} avec des lignes en ${esc(X.dis.name.toLowerCase())} négatif.</p>`);
+    if (neg.size > 5) items.push(`<p class="lead">et ${neg.size - 5} autre${neg.size > 6 ? 's' : ''} ${esc(plural(g.name).toLowerCase())} avec des lignes en ${esc(X.dis.name.toLowerCase())} négatif.</p>`);
   }
   // Taux le plus bas parmi les groupes qui pèsent au moins 3 % du total
   const all = rateOf(X, R.rows), B = sumRows(R.rows, X.base), grp = new Map();
@@ -1105,17 +1108,22 @@ const whereSel = {};
 function whereHtml() {
   const X = roles(); if (!X.base) return '';
   const R = runQ(bandSuffix()); if (!R || !R.rows.length) return '';
-  const ds = mainCards().filter(d => d.values.length > 1).slice(0, 3); if (!ds.length) return '';
+  // Onglets : Directions, Pôles, Opérations (sinon les cartes Explorer)
+  const fixed = ['direction', 'pole', 'operation'].map(dimKw).filter(d => d && d.values.length > 1);
+  const ds = fixed.length ? fixed : mainCards().filter(d => d.values.length > 1).slice(0, 3); if (!ds.length) return '';
   const k = Math.min(whereSel[active] || 0, ds.length - 1), d = ds[k], nd = nextDim(d), suf = bandSuffix();
   const grp = new Map(); for (const r of R.rows) { const v = r[d.i] || 'Non renseigné'; if (!grp.has(v)) grp.set(v, []); grp.get(v).push(r); }
-  const gs = [...grp].map(([v, rs]) => ({ v, rs, b: sumRows(rs, X.base) })).sort((a, b) => b.b - a.b);
-  const top = gs.slice(0, 5), rest = gs.slice(5), restRows = rest.flatMap(o => o.rs);
+  // « Pas d'opération », « Non renseigné » : jamais dans le classement, regroupés avec les autres
+  const none = v => /^\s*(?:\S+\s+[-–]\s+)?(pas d|non renseign|sans )/i.test(String(v));
+  const gs = [...grp].map(([v, rs]) => ({ v, rs, b: sumRows(rs, X.base) })).sort((a, b) => (none(a.v) - none(b.v)) || (b.b - a.b));
+  const top = gs.filter(o => !none(o.v)).slice(0, 5), rest = gs.filter(o => !top.includes(o)), restRows = rest.flatMap(o => o.rs);
   const rows = top.map(o => ({ ...o, q: nd && nd !== d ? `${X.base.name} par ${nd.kw}, ${exactQ(d, o.v)}, ${suf}` : `${X.base.name}, ${exactQ(d, o.v)}, ${suf}` }));
   if (rest.length) rows.push({ v: `${rest.length} autre${rest.length > 1 ? 's' : ''}`, rs: restRows, b: sumRows(restRows, X.base), other: true, q: `Liste des ${plural(d.name).toLowerCase()}${suf ? ', ' + suf : ''}` });
-  const max = Math.max(...rows.map(o => o.b), 1);
+  // Échelle = la plus grosse des 5 ; la ligne « autres » n'a pas de barre (somme de nombreux éléments)
+  const max = Math.max(...top.map(o => o.b), 1);
   const tabs = ds.length > 1 ? `<div class="wt" role="group">${ds.map((x, j) => `<button type="button" data-where="${j}" class="${j === k ? 'on' : ''}" aria-pressed="${j === k}">${esc(plural(x.name))}</button>`).join('')}</div>` : '';
   const legend = X.subv ? 'Longueur = sollicité · bleu clair = notifié · bleu foncé = perçu' : X.light ? `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()} · bleu clair = ${X.lightName.toLowerCase()}` : `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()}`;
-  const li = o => { const r = rateOf(X, o.rs); return `<button type="button" class="wr${o.other ? ' o' : ''}" data-q="${esc(o.q)}"><span class="wl"><span>${esc(o.other ? o.v : disp(o.v))}</span><b>${eurS(o.b)}${r != null ? ' · ' + Math.round(r * 100) + ' %' : ''}</b></span><span class="wb" style="width:${Math.max(2, o.b / max * 100).toFixed(1)}%">${layers(X, o.rs, 'bb')}</span></button>`; };
+  const li = o => { const r = rateOf(X, o.rs); return `<button type="button" class="wr${o.other ? ' o' : ''}" data-q="${esc(o.q)}"><span class="wl"><span>${esc(o.other ? o.v : disp(o.v))}</span><b>${eurS(o.b)}${r != null ? ' · ' + Math.round(r * 100) + ' %' : ''}</b></span>${o.other ? '' : `<span class="wb" style="width:${Math.max(2, o.b / max * 100).toFixed(1)}%">${layers(X, o.rs, 'bb')}</span>`}</button>`; };
   return `<section class="sec where"><div class="t"><h2>${X.subv ? 'Où vont les demandes' : "Où va l'argent"}</h2></div>${tabs}<p class="lead">${esc(legend)}</p>${rows.map(li).join('')}</section>`;
 }
 // Explorer : 4 cartes (choisies dans les Réglages, sinon les axes principaux), comptées avec les filtres du bandeau
