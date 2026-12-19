@@ -1033,7 +1033,8 @@ function kfHtml() {
   const rs = R.rows, B = sumRows(rs, X.base), rate = rateOf(X, rs);
   const PY = perYear(X), ys = yearsOf(), py = b.y && ys[ys.indexOf(b.y) - 1], pr = PY && py && PY[py] ? PY[py].rate : null;
   const rateName = X.subv ? M.rateLabel : X.rec ? 'Taux de titrage' : M.rateLabel;
-  const dpts = rate != null && pr != null ? (rate - pr) * 100 : null;
+  // Budget : pas d'écart N-1 sur le taux (l'année en cours n'est pas finie, la comparaison serait trompeuse)
+  const dpts = X.subv && rate != null && pr != null ? (rate - pr) * 100 : null;
   const delta = dpts == null ? '' : `<span class="dl">${dpts >= 0 ? '▲' : '▼'} ${Math.abs(dpts).toLocaleString('fr-FR', {maximumFractionDigits: 1})} pt${Math.abs(dpts) >= 2 ? 's' : ''} vs ${esc(py)}</span>`;
   const sw = (cls, l, v, q) => `<button type="button" data-q="${esc(q)}"><i class="${cls}"></i><span>${esc(l)} <b class="${v < 0 ? 'neg' : ''}">${eurS(v)}</b></span></button>`;
   const leg = [];
@@ -1062,12 +1063,14 @@ function tilesHtml() {
   const PY = perYear(X), ys = yearsOf().filter(y => PY && PY[y]), py = b.y && yearsOf()[yearsOf().indexOf(b.y) - 1], suf = bandSuffix();
   const name = c => X.rec && c === X.man ? 'Titré' : c === X.bud ? 'Budgété' : cap(c.name.replace(/^Montant /i, ''));
   const spark = c => { if (!PY || ys.length < 2) return ''; const v = ys.map(y => sumRows(PY[y].rs, c)), lo = Math.min(...v), hi = Math.max(...v), k = hi - lo || 1; const pts = v.map((x, j) => [2 + j * 60 / (v.length - 1), 19 - (x - lo) / k * 15]); const cur = ys.indexOf(b.y), cp = pts[cur >= 0 ? cur : pts.length - 1]; return `<svg class="sp" viewBox="0 0 64 22" aria-hidden="true"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${cp[0].toFixed(1)}" cy="${cp[1].toFixed(1)}" r="3"/></svg>`; };
+  // Écart N-1 et courbe seulement pour les montants votés (BP, budgété) et les subventions ; pas pour l'exécution de l'année en cours
+  const voted = c => X.subv || c === X.bp || c === X.bud;
   const tiles = X.tiles.map(c => {
-    const v = sumRows(R.rows, c), p = PY && py && PY[py] ? sumRows(PY[py].rs, c) : null, d = p ? (v - p) / Math.abs(p) * 100 : null;
-    return `<button type="button" data-q="${esc(`${c.name} ${suf}`)}"><small>${esc(name(c))}</small><b class="${v < 0 ? 'neg' : ''}">${eurS(v)}</b><span class="tr">${d == null || !isFinite(d) ? '<span></span>' : `<span>${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toLocaleString('fr-FR', {maximumFractionDigits: 1})} %</span>`}${spark(c)}</span></button>`;
+    const v = sumRows(R.rows, c), p = voted(c) && PY && py && PY[py] ? sumRows(PY[py].rs, c) : null, d = p ? (v - p) / Math.abs(p) * 100 : null;
+    return `<button type="button" data-q="${esc(`${c.name} ${suf}`)}"><small>${esc(name(c))}</small><b class="${v < 0 ? 'neg' : ''}">${eurS(v)}</b><span class="tr">${d == null || !isFinite(d) ? '<span></span>' : `<span>${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toLocaleString('fr-FR', {maximumFractionDigits: 1})} % vs ${esc(py)}</span>`}${voted(c) ? spark(c) : ''}</span></button>`;
   });
   if (!tiles.length) return '';
-  const capTxt = PY && ys.length >= 2 ? `Écart avec ${py || 'l\'année précédente'} et courbe de ${ys[0]} à ${ys.at(-1)}, mêmes filtres.` : '';
+  const capTxt = PY && ys.length >= 2 ? (X.subv ? `Écart avec ${py || 'l\'année précédente'} et courbe de ${ys[0]} à ${ys.at(-1)}, mêmes filtres.` : `BP et budgété : écart avec ${py || 'l\'année précédente'} et courbe de ${ys[0]} à ${ys.at(-1)}. Pas de comparaison pour l'exécution : l'année en cours n'est pas terminée.`) : '';
   return `<section class="sec"><div class="tiles">${tiles.join('')}</div>${capTxt ? `<p class="lead">${esc(capTxt)}</p>` : ''}</section>`;
 }
 const nextDim = d => { const cs = mainCards(), k = cs.indexOf(d); return cs[k + 1] || cs.find(x => x !== d); };
