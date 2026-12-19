@@ -233,7 +233,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .fchips::-webkit-scrollbar{display:none}
 .fchip{position:relative;flex:none;display:flex;align-items:center;border-radius:999px;border:1.5px solid var(--rule);background:var(--bg)}
 .fchip.on{background:var(--btn);border-color:var(--btn);color:var(--on-btn)}
-.fchip select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;border:0;font:600 16px Inter;min-height:44px;padding:0 34px 0 16px;cursor:pointer;max-width:70vw;text-overflow:ellipsis}
+.fchip select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;border:0;font:600 16px Inter;min-height:44px;padding:0 34px 0 16px;cursor:pointer;max-width:55vw;text-overflow:ellipsis}
 .fchip select option{color:#0b0b0c;background:#fff}
 .fchip::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .fchip:focus-within{outline:3px solid var(--mint);outline-offset:2px}
@@ -966,7 +966,7 @@ function band() {
     const secs = M.secDim ? ['Fonctionnement', 'Investissement'].filter(v => M.secDim.values.some(x => x.v === v)) : [];
     const senss = M.sensDim ? ['Dépense', 'Recette'].filter(v => M.sensDim.values.some(x => x.v === v)) : [];
     const mvts = M.mvtDim && M.mvtDim.values.some(x => x.v === 'Ordre') ? ['Réel', 'Tout'] : [];
-    kfSel[active] = { y: years.at(-1) || null, sec: secs[0] || null, sens: senss[0] || null, mvt: mvts[0] || null, secs, senss, mvts, statut: '', financeur: '' };
+    kfSel[active] = { y: years.at(-1) || null, sec: secs[0] || null, sens: senss[0] || null, mvt: mvts[0] || null, secs, senss, mvts, statut: '', financeur: '', dir: '' };
   }
   return kfSel[active];
 }
@@ -975,7 +975,7 @@ const W = { Fonctionnement: 'de fonctionnement', Investissement: "d'investisseme
 function bandSuffix(noYear) {
   const b = band(), out = [];
   if (subv()) { const st = dimKw('statut'), fi = dimKw('financeur'); if (b.statut && st) out.push(`${st.name.toLowerCase()} « ${b.statut} »`); if (b.financeur && fi) out.push(`${fi.name.toLowerCase()} « ${b.financeur} »`); }
-  else { if (b.sens) out.push(W[b.sens]); if (b.sec) out.push(W[b.sec]); if (b.mvt === 'Réel') out.push('réel'); }
+  else { if (b.sens) out.push(W[b.sens]); if (b.sec) out.push(W[b.sec]); if (b.mvt === 'Réel') out.push('réel'); if (b.dir && dimKw('direction')) out.push(`« ${b.dir} »`); }
   if (b.y && !noYear) out.push('en ' + b.y);
   return out.join(' ');
 }
@@ -983,11 +983,12 @@ function bandLabel() {
   const b = band(), out = [];
   if (b.y) out.push(b.y);
   if (subv()) { if (b.statut) out.push(disp(b.statut)); if (b.financeur) out.push(disp(b.financeur)); }
-  else { if (b.sec) out.push(b.sec); if (b.sens) out.push(b.sens === 'Dépense' ? 'Dépenses' : 'Recettes'); if (b.mvt) out.push(b.mvt === 'Réel' ? 'Réel' : 'Réel + ordre'); }
+  else { if (b.dir) out.push(disp(b.dir)); if (b.sec) out.push(b.sec); if (b.sens) out.push(b.sens === 'Dépense' ? 'Dépenses' : 'Recettes'); if (b.mvt) out.push(b.mvt === 'Réel' ? 'Réel' : 'Réel + ordre'); }
   return out.join(' · ');
 }
 // Question d'exemple + filtres du bandeau (une question qui compare deux années garde ses années)
-const bandQ = q => { const two = (q.match(/\b(19|20)\d\d\b/g) || []).length >= 2, sfx = bandSuffix(two); return sfx ? q.replace(/\s*\?\s*$/, '') + ', ' + sfx + (/\?\s*$/.test(q) ? ' ?' : '') : q; };
+// Filtre Direction choisi : la question d'exemple ne cite plus une autre direction
+const bandQ = q0 => { const q = band().dir && !subv() ? q0.replace(/\s+de la direction [^,?]+/i, '') : q0; const two = (q.match(/\b(19|20)\d\d\b/g) || []).length >= 2, sfx = bandSuffix(two); return sfx ? q.replace(/\s*\?\s*$/, '') + ', ' + sfx + (/\?\s*$/.test(q) ? ' ?' : '') : q; };
 // Accueil tableau de bord (1.24) : pastilles de filtres, jauge d'exécution, tendances, « À surveiller », « Où va l'argent »
 const eurS = v => Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('fr-FR', {maximumFractionDigits: Math.abs(v) >= 1e8 ? 0 : 1}) + ' M€' : eur0(v);
 const mcol = k => M.measures.find(c => !c.pct && (c.n === k || c.n.startsWith(k)));
@@ -1016,7 +1017,7 @@ function bandHtml() {
   const chip = (key, list, cur, names, lab) => list.length < 2 ? '' : `<label class="fchip${cur ? ' on' : ''}"><span class="vh">${esc(lab)}</span><select data-band="${key}">${list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(names && names[v] || v)}</option>`).join('')}</select></label>`;
   const sel = (key, d, cur, all) => !d ? '' : chip(key, ['', ...d.values.map(v => v.v)], cur, Object.fromEntries([['', all], ...d.values.map(v => [v.v, disp(v.v)])]), d.name);
   const body = chip('y', years, b.y, null, 'Année') + (subv() ? sel('statut', dimKw('statut'), b.statut, 'Tous les statuts') + sel('financeur', dimKw('financeur'), b.financeur, 'Tous les financeurs')
-    : chip('sec', b.secs, b.sec, null, 'Section') + chip('sens', b.senss, b.sens, { 'Dépense': 'Dépenses', Recette: 'Recettes' }, 'Dépenses ou recettes') + chip('mvt', b.mvts, b.mvt, { 'Réel': 'Réel', Tout: 'Réel + ordre' }, 'Mouvements'));
+    : sel('dir', dimKw('direction'), b.dir || '', 'Toutes les directions') + chip('sec', b.secs, b.sec, null, 'Section') + chip('sens', b.senss, b.sens, { 'Dépense': 'Dépenses', Recette: 'Recettes' }, 'Dépenses ou recettes') + chip('mvt', b.mvts, b.mvt, { 'Réel': 'Réel', Tout: 'Réel + ordre' }, 'Mouvements'));
   return body ? `<div class="fchips" id="fb" role="group" aria-label="Filtres de l'accueil : chiffres clés, questions d'exemple et Explorer">${body}</div>` : '';
 }
 // Totaux par année (mêmes filtres que le bandeau, toutes années)
