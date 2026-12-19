@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0c);--ink:light-dark(#0b0b0c,#f4f4f5);--mute:light-dark(#6b6f76,#9a9ea6);--rule:light-dark(#e4e5e7,#26282c);--mint:#b8f5d0;--on-mint:#0b0b0c;--btn:light-dark(#0b0b0c,#f4f4f5);--on-btn:light-dark(#ffffff,#0b0b0c);--neg:light-dark(#c4320a,#ff8a6b);--soft:light-dark(#f3f4f5,#17181b)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0c);--ink:light-dark(#0b0b0c,#f4f4f5);--mute:light-dark(#6b6f76,#9a9ea6);--rule:light-dark(#e4e5e7,#26282c);--mint:#b8f5d0;--on-mint:#0b0b0c;--btn:light-dark(#0b0b0c,#f4f4f5);--on-btn:light-dark(#ffffff,#0b0b0c);--neg:light-dark(#c4320a,#ff8a6b);--soft:light-dark(#f3f4f5,#17181b);--cm:light-dark(#1b64be,#5b9cf0);--ce:light-dark(#84b9f3,#33639f);--track:light-dark(#e8eaee,#2a2c31)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -104,11 +104,14 @@ th{color:var(--mute);font-weight:500}
 .ctl button.stop b{color:var(--on-btn)}
 #live{flex:1;text-align:center;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row{display:flex;gap:8px}
-.talk{flex:1;height:78px;background:var(--btn);color:var(--on-btn);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 18px "Space Grotesk",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.talk{flex:none;width:64px;height:64px;border-radius:999px!important;background:var(--btn);color:var(--on-btn);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 18px "Space Grotesk",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 .talk svg{width:26px;height:26px;flex:none}
 .talk.on{background:var(--mint);color:var(--on-mint)}
-.kb{width:78px;height:78px;border-radius:22px;border:1.5px solid var(--ink);display:grid;place-items:center}
-.kb svg{width:28px;height:28px}
+.kb{flex:1;height:64px;border-radius:999px;background:var(--soft);color:var(--mute);display:flex;align-items:center;gap:10px;padding:0 20px;font:500 16px Inter;text-align:left}
+.kb svg{width:22px;height:22px;flex:none}
+.talk #talkT{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.talk.on{flex:1;width:auto;padding:0 18px}.talk.on #talkT{position:static;width:auto;height:auto;clip:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row:has(.talk.on) .kb{display:none}
 .wave{display:none;gap:3px;align-items:center;height:26px}
 .talk.on .wave{display:flex}.talk.on .mic{display:none}
 .wave i{width:4px;height:10px;background:var(--on-mint);border-radius:2px;animation:w .9s ease-in-out infinite}
@@ -225,6 +228,53 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .frow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px}
 .frow button{flex:none;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--neg);color:var(--neg);font-size:13px;font-weight:600}
 .close{display:block;width:100%;margin-top:18px;min-height:48px;border-radius:14px;border:1.5px solid var(--ink);font-weight:600}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.fchips::-webkit-scrollbar{display:none}
+.fchip{position:relative;flex:none;display:flex;align-items:center;border-radius:999px;border:1.5px solid var(--rule);background:var(--bg)}
+.fchip.on{background:var(--btn);border-color:var(--btn);color:var(--on-btn)}
+.fchip select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;border:0;font:600 16px Inter;min-height:44px;padding:0 34px 0 16px;cursor:pointer;max-width:70vw;text-overflow:ellipsis}
+.fchip select option{color:#0b0b0c;background:#fff}
+.fchip::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.fchip:focus-within{outline:3px solid var(--mint);outline-offset:2px}
+.kf .hero{display:block;width:100%;text-align:left;margin-top:8px}
+.kf .hero small{font-size:13px;font-weight:500;color:#26332b}
+.hr{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.hr b{font:700 clamp(48px,15vw,60px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.dl{font:600 13px Inter}
+.hs{display:block;font-size:13.5px;margin-top:4px}
+.gauge{position:relative;margin-top:16px}
+.gb{position:relative;display:block;height:22px;border-radius:6px;background:#fff;overflow:hidden}
+.gb i,.bb i{position:absolute;left:0;top:0;bottom:0}
+.gb .d{background:#1b64be;border-right:2px solid #fff}.gb .l{background:#84b9f3}
+.gauge em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:#0b0b0c;border-radius:2px}
+.ov{display:flex;align-items:center;gap:6px;margin:10px 0 0;font:600 13px Inter;color:#9c2500}.ov svg{width:18px;height:18px;flex:none}
+.lg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;margin-top:10px}
+.lg button{display:flex;align-items:center;gap:8px;min-height:40px;text-align:left;font-size:13px}
+.lg button span{min-width:0}.lg b{display:inline;font:700 14px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lg i{flex:none;width:12px;height:12px;border-radius:3px}.lg i.d{background:#1b64be}.lg i.l{background:#84b9f3}.lg i.t{background:#fff;box-shadow:inset 0 0 0 1px rgba(11,11,12,.25)}.lg i.bp{width:3px;height:14px;margin:0 4px;border-radius:2px;background:#0b0b0c}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tiles button{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:12px 14px;border-radius:16px;background:var(--soft);min-height:96px}
+.tiles small{font-size:12.5px;color:var(--mute)}
+.tiles b{font:700 22px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:2px;overflow-wrap:anywhere}
+.tr{display:flex;justify-content:space-between;align-items:flex-end;gap:6px;margin-top:auto;padding-top:6px;font:600 12.5px Inter}
+.sp{width:64px;height:22px;flex:none}.sp polyline{fill:none;stroke:var(--cm);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.sp circle{fill:var(--cm)}
+.watch{border:1.5px solid var(--rule);border-radius:16px;padding:12px 14px}
+.watch .w{display:flex;align-items:center;gap:10px;min-height:56px;text-align:left;border-top:1px solid var(--rule);padding:8px 0}
+.watch .t+.w{border-top:0}
+.watch .w>svg{width:20px;height:20px;flex:none;color:var(--mute)}.watch .w.n>svg{color:var(--neg)}
+.watch .w span{flex:1;min-width:0}.watch .w b{display:block;font-weight:600;font-size:15px}.watch .w small{display:block;font-size:12.5px;color:var(--mute)}
+.watch .w em{font:700 15px "Space Grotesk",sans-serif;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.watch .w.n em{color:var(--neg)}
+.wt{display:flex;gap:3px;padding:3px;background:var(--soft);border-radius:12px;overflow-x:auto;scrollbar-width:none}
+.wt button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:9px;font:600 13.5px Inter}
+.wt button.on{background:var(--btn);color:var(--on-btn)}
+.wr{display:block;width:100%;text-align:left;padding:10px 0}
+.wl{display:flex;justify-content:space-between;gap:10px;font-size:14px}.wl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl b{font:700 14px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wb{display:block;margin-top:6px}
+.bb{position:relative;display:block;height:10px;border-radius:4px;background:var(--track);overflow:hidden}
+.bb .d{background:var(--cm);border-right:2px solid var(--bg)}.bb .l{background:var(--ce)}
+.wr.o .bb .d{background:var(--mute)}.wr.o .bb .l{background:var(--rule)}.wr.o .wl span{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -244,8 +294,8 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 <form class="type" id="f" hidden><input type="text" id="qi" placeholder="Écrivez votre question" autocomplete="off" enterkeyhint="send" aria-label="Votre question"><button>OK</button></form>
 <div class="ctl"><button type="button" id="voiceT">Voix : <b>activée</b></button><span id="live" aria-live="polite"></span><button type="button" id="rep">Répéter</button></div>
 <div class="row">
+<button type="button" class="kb" id="kb" aria-label="Écrire la question"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Écrire une question</span></button>
 <button type="button" class="talk" id="talk" aria-label="Maintenir pour parler"><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="talkT">Maintenir pour parler</span></button>
-<button type="button" class="kb" id="kb" aria-label="Écrire la question"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm-9 3h2v2h-2V8Zm0 3h2v2h-2v-2ZM8 8h2v2H8V8Zm0 3h2v2H8v-2ZM7 13H5v-2h2v2Zm0-3H5V8h2v2Zm9 6H8v-2h8v2Zm0-3h-2v-2h2v2Zm0-3h-2V8h2v2Zm3 3h-2v-2h2v2Zm0-3h-2V8h2v2Z"/></svg></button>
 </div>
 </div></div>
 
@@ -938,45 +988,132 @@ function bandLabel() {
 }
 // Question d'exemple + filtres du bandeau (une question qui compare deux années garde ses années)
 const bandQ = q => { const two = (q.match(/\b(19|20)\d\d\b/g) || []).length >= 2, sfx = bandSuffix(two); return sfx ? q.replace(/\s*\?\s*$/, '') + ', ' + sfx + (/\?\s*$/.test(q) ? ' ?' : '') : q; };
+// Accueil tableau de bord (1.24) : pastilles de filtres, jauge d'exécution, tendances, « À surveiller », « Où va l'argent »
+const eurS = v => Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('fr-FR', {maximumFractionDigits: Math.abs(v) >= 1e8 ? 0 : 1}) + ' M€' : eur0(v);
+const mcol = k => M.measures.find(c => !c.pct && (c.n === k || c.n.startsWith(k)));
+const runQ = q => { try { return E.run(M, E.parse(M, q || 'total', null)); } catch { return null; } };
+const sumRows = (rs, c) => c ? rs.reduce((a, r) => a + (r[c.i] || 0), 0) : 0;
+// Rôles des colonnes : base (longueur de la barre), couche foncée, couche claire, etc.
+function roles() {
+  if (subv()) { const so = mcol('montant sollicite'), no = mcol('montant notifie'), pe = mcol('montant percu'); return { subv: true, base: so, dark: pe, light: no, lightAdds: false, darkName: 'Perçu', lightName: 'Notifié', baseName: 'Sollicité', tiles: [so, no, pe].filter(Boolean) }; }
+  const rec = band().sens === 'Recette', bp = mcol('bp'), bud = mcol('budgete'), man = mcol('mandate'), eng = mcol('engage'), rea = M.measures.find(c => c.n === 'realise'), dis = mcol('disponible') || mcol('solde');
+  const base = bud || bp;
+  if (rec) return { rec, base, dark: man, light: null, bp, bud, man, dis: null, darkName: 'Titré', baseName: 'Budgété', tiles: [bp, bud, man].filter(Boolean), rest: 'Reste à titrer' };
+  if (rea) return { base, dark: rea, light: null, bp, bud, man, eng, rea, dis, darkName: rea.name, baseName: 'Budgété', tiles: [bp, bud, rea, dis].filter(Boolean) };
+  return { base, dark: man, light: eng, lightAdds: true, bp, bud, man, eng, dis, darkName: man ? man.name : '', lightName: eng ? eng.name : '', baseName: base ? (base === bud ? 'Budgété' : base.name) : '', tiles: [bp, bud, man, dis].filter(Boolean) };
+}
+// Taux affiché : même formule que les réponses
+const rateOf = (X, rs) => { const B = sumRows(rs, X.base); if (!B) return null; if (X.subv) return sumRows(rs, X.light) / B; return (sumRows(rs, X.dark) + (X.lightAdds ? sumRows(rs, X.light) : 0)) / B; };
+// Barre à couches : couche foncée puis couche claire (empilée si l'engagé s'ajoute au mandaté), sur la longueur de la base
+function layers(X, rs, cls) {
+  const B = sumRows(rs, X.base); if (!B) return '';
+  const d = Math.max(0, sumRows(rs, X.dark) / B), l = X.light ? Math.max(0, sumRows(rs, X.light) / B) : 0;
+  const lightEnd = X.lightAdds ? d + l : Math.max(d, l), w = v => Math.min(100, v * 100).toFixed(1) + '%';
+  return `<span class="${cls}" aria-hidden="true">${X.light ? `<i class="l" style="width:${w(lightEnd)}"></i>` : ''}<i class="d" style="width:${w(d)}"></i></span>`;
+}
 function bandHtml() {
   const b = band(), years = yearsOf();
-  const tog = (list, cur, key, names) => list.length < 2 ? '' : `<div class="kft" role="group">${list.map(v => `<button type="button" data-band="${key}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${esc(names ? names[v] : v)}</button>`).join('')}</div>`;
-  const sel = (key, d, cur, all) => !d ? '' : `<label class="fsel"><span>${esc(d.name)}</span><select data-band="${key}"><option value="">${esc(all)}</option>${d.values.map(v => `<option value="${esc(v.v)}" ${v.v === cur ? 'selected' : ''}>${esc(disp(v.v))}</option>`).join('')}</select></label>`;
-  const yearCtl = years.length > 4 ? `<label class="fsel"><span>Année</span><select data-band="y">${years.map(v => `<option ${v === b.y ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>` : tog(years, b.y, 'y');
-  const rest = subv() ? sel('statut', dimKw('statut'), b.statut, 'Tous les statuts') + sel('financeur', dimKw('financeur'), b.financeur, 'Tous les financeurs')
-    : tog(b.secs, b.sec, 'sec') + tog(b.senss, b.sens, 'sens', { 'Dépense': 'Dépenses', Recette: 'Recettes' }) + tog(b.mvts, b.mvt, 'mvt', { 'Réel': 'Réel', Tout: 'Réel + ordre' });
-  const body = yearCtl + rest;
-  return body ? `<section class="fb" id="fb"><h2>Filtres de l'accueil</h2>${body}<p class="lead">S'appliquent aux chiffres clés, aux questions d'exemple et à Explorer.</p></section>` : '';
+  const chip = (key, list, cur, names, lab) => list.length < 2 ? '' : `<label class="fchip${cur ? ' on' : ''}"><span class="vh">${esc(lab)}</span><select data-band="${key}">${list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(names && names[v] || v)}</option>`).join('')}</select></label>`;
+  const sel = (key, d, cur, all) => !d ? '' : chip(key, ['', ...d.values.map(v => v.v)], cur, Object.fromEntries([['', all], ...d.values.map(v => [v.v, disp(v.v)])]), d.name);
+  const body = chip('y', years, b.y, null, 'Année') + (subv() ? sel('statut', dimKw('statut'), b.statut, 'Tous les statuts') + sel('financeur', dimKw('financeur'), b.financeur, 'Tous les financeurs')
+    : chip('sec', b.secs, b.sec, null, 'Section') + chip('sens', b.senss, b.sens, { 'Dépense': 'Dépenses', Recette: 'Recettes' }, 'Dépenses ou recettes') + chip('mvt', b.mvts, b.mvt, { 'Réel': 'Réel', Tout: 'Réel + ordre' }, 'Mouvements'));
+  return body ? `<div class="fchips" id="fb" role="group" aria-label="Filtres de l'accueil : chiffres clés, questions d'exemple et Explorer">${body}</div>` : '';
+}
+// Totaux par année (mêmes filtres que le bandeau, toutes années)
+function perYear(X) {
+  const yc = M.cols.find(c => c.isYear), R = runQ(bandSuffix(true)); if (!yc || !R) return null;
+  const out = {}; for (const y of yearsOf()) { const rs = R.rows.filter(r => String(r[yc.i]) === y); if (rs.length) out[y] = { rs, rate: rateOf(X, rs) }; }
+  return out;
 }
 function kfHtml() {
-  const b = band(), y = b.y, rec = b.sens === 'Recette', suf = bandSuffix();
-  let R; try { R = E.run(M, E.parse(M, suf || 'total', null)); } catch { return ''; }
-  const t = R.total, f = k => M.measures.find(c => !c.pct && (c.n === k || c.n.startsWith(k)));
-  const cell = (l, v, q, extra) => `<button type="button" data-q="${esc(q)}"><small>${esc(l)}</small><b class="${v < 0 ? 'neg' : ''}">${typeof v === 'number' ? eur0(v) : v}</b>${extra || ''}</button>`;
-  const bar = r => `<u><span style="width:${Math.min(100, Math.max(0, r * 100)).toFixed(0)}%"></span></u>`;
-  const cells = [];
-  let rate = null;
-  if (subv()) {
-    for (const c of ['montant sollicite', 'montant notifie', 'montant percu'].map(f).filter(Boolean)) cells.push(cell(c.name, t[c.name] || 0, `${c.name} ${suf}`));
-    try { rate = E.run(M, E.parse(M, M.rateLabel.toLowerCase() + ' ' + suf, null)).total.__rate; } catch {}
-    if (rate != null && isFinite(rate)) cells.push(cell(M.rateLabel, pct(rate), `${M.rateLabel} ${suf}`, bar(rate)));
-  } else {
-    const bp = f('bp'), bud = f('budgete'), man = f('mandate'), eng = f('engage'), rea = f('realise'), dis = f('disponible');
-    const v = c => c ? (t[c.name] || 0) : 0;
-    if (bp) cells.push(cell('BP', v(bp), `BP ${suf}`));
-    if (bud) cells.push(cell('Budgété', v(bud), `Budgété ${suf}`));
-    if (man) cells.push(cell(rec ? 'Titré' : man.name, v(man), `${man.name} ${suf}`));
-    if (rec && bud && man) cells.push(cell('Reste à titrer', v(bud) - v(man), `Budgété ${suf}`));
-    else if (dis) cells.push(cell(dis.name, v(dis), `${dis.name} ${suf}`));
-    if (bud && v(bud)) {
-      rate = rec ? v(man) / v(bud) : rea ? v(rea) / v(bud) : (v(eng) + v(man)) / v(bud);
-      cells.push(cell(rec ? 'Taux de titrage' : M.rateLabel, pct(rate), rec ? `Mandaté ${suf}` : `${M.rateLabel} ${suf}`, bar(rate)));
-    }
-    if (!cells.length) for (const c of M.measures.filter(c => !c.pct).slice(0, 4)) cells.push(cell(c.name, v(c), `${c.name} ${suf}`));
+  const b = band(), suf = bandSuffix(), R = runQ(suf), X = roles();
+  if (!R) return '';
+  const head = `<p>Chiffres clés · ${esc(bandLabel() || 'tout le tableau')}</p>`;
+  if (!R.rows.length) return `<section class="kf" id="kf">${head}<p class="hint">Aucune ligne pour ces filtres dans le fichier.</p></section>`;
+  const rs = R.rows, B = sumRows(rs, X.base), rate = rateOf(X, rs);
+  const PY = perYear(X), ys = yearsOf(), py = b.y && ys[ys.indexOf(b.y) - 1], pr = PY && py && PY[py] ? PY[py].rate : null;
+  const rateName = X.subv ? M.rateLabel : X.rec ? 'Taux de titrage' : M.rateLabel;
+  const dpts = rate != null && pr != null ? (rate - pr) * 100 : null;
+  const delta = dpts == null ? '' : `<span class="dl">${dpts >= 0 ? '▲' : '▼'} ${Math.abs(dpts).toLocaleString('fr-FR', {maximumFractionDigits: 1})} pt${Math.abs(dpts) >= 2 ? 's' : ''} vs ${esc(py)}</span>`;
+  const sw = (cls, l, v, q) => `<button type="button" data-q="${esc(q)}"><i class="${cls}"></i><span>${esc(l)} <b class="${v < 0 ? 'neg' : ''}">${eurS(v)}</b></span></button>`;
+  const leg = [];
+  if (X.dark) leg.push(sw('d', X.darkName, sumRows(rs, X.dark), `${X.dark.name} ${suf}`));
+  if (X.light) leg.push(sw('l', X.lightName, sumRows(rs, X.light), `${X.light.name} ${suf}`));
+  if (X.dis) leg.push(sw('t', X.dis.name, sumRows(rs, X.dis), `${X.dis.name} ${suf}`));
+  else if (X.rec && X.base) leg.push(sw('t', X.rest, B - sumRows(rs, X.dark), `Budgété ${suf}`));
+  else if (X.subv && X.base) leg.push(sw('t', X.baseName, B, `${X.base.name} ${suf}`));
+  if (X.bp && X.bud && X.bp !== X.base) leg.push(sw('bp', 'BP', sumRows(rs, X.bp), `BP ${suf}`));
+  const bpPos = X.bp && X.bud && B ? Math.min(100, sumRows(rs, X.bp) / B * 100) : null;
+  const used = X.subv ? null : (sumRows(rs, X.dark) + (X.lightAdds ? sumRows(rs, X.light) : 0));
+  const over = used != null && B > 0 && used > B * 1.0005;
+  const sub = X.subv ? `${eurS(sumRows(rs, X.light))} notifiés sur ${eurS(B)} sollicités` : `${eurS(used)} ${X.rec ? 'titrés' : X.lightAdds && X.light ? 'engagés ou mandatés' : 'réalisés'} sur ${eurS(B)} ${X.baseName === 'Budgété' ? 'budgétés' : 'de ' + X.baseName}`;
+  const exM = R.excluded && (X.bud || X.bp || M.measures[0]), exV = exM ? R.excluded[exM.name] : 0;
+  const notes = [exV ? `Hors résultat reporté (chapitres 001 / 002) : ${eur0(exV)}.` : '', X.rec ? 'Titré = colonne Mandaté du fichier ; taux de titrage = titré ÷ budgété.' : '', M.secDerived ? 'Classement dépenses / recettes déduit du code nature.' : ''].filter(Boolean).join(' ');
+  const gaugeLabel = `${rateName} ${pct(rate)}${over ? ', dépassement du ' + X.baseName.toLowerCase() : ''}`;
+  return `<section class="kf" id="kf">${head}
+<button type="button" class="hero" data-q="${esc(`${rateName === 'Taux de titrage' ? 'Mandaté' : rateName} ${suf}`)}"><small>${esc(rateName)}</small><span class="hr"><b>${pct(rate)}</b>${delta}</span><span class="hs">${esc(sub)}</span></button>
+${B ? `<div class="gauge" role="img" aria-label="${esc(gaugeLabel)}">${layers(X, rs, 'gb')}${bpPos != null ? `<em style="left:${bpPos.toFixed(1)}%"></em>` : ''}</div>` : ''}
+${over ? `<p class="ov"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dépassement : ${eurS(used - B)} au-delà du ${esc(X.baseName.toLowerCase())}</p>` : ''}
+<div class="lg">${leg.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${notes ? ' ' + esc(notes) : ''}</p></section>`;
+}
+// Chiffres clés avec écart N-1 et courbe sur toutes les années
+function tilesHtml() {
+  const b = band(), X = roles(), R = runQ(bandSuffix()); if (!R || !R.rows.length) return '';
+  const PY = perYear(X), ys = yearsOf().filter(y => PY && PY[y]), py = b.y && yearsOf()[yearsOf().indexOf(b.y) - 1], suf = bandSuffix();
+  const name = c => X.rec && c === X.man ? 'Titré' : c === X.bud ? 'Budgété' : cap(c.name.replace(/^Montant /i, ''));
+  const spark = c => { if (!PY || ys.length < 2) return ''; const v = ys.map(y => sumRows(PY[y].rs, c)), lo = Math.min(...v), hi = Math.max(...v), k = hi - lo || 1; const pts = v.map((x, j) => [2 + j * 60 / (v.length - 1), 19 - (x - lo) / k * 15]); const cur = ys.indexOf(b.y), cp = pts[cur >= 0 ? cur : pts.length - 1]; return `<svg class="sp" viewBox="0 0 64 22" aria-hidden="true"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${cp[0].toFixed(1)}" cy="${cp[1].toFixed(1)}" r="3"/></svg>`; };
+  const tiles = X.tiles.map(c => {
+    const v = sumRows(R.rows, c), p = PY && py && PY[py] ? sumRows(PY[py].rs, c) : null, d = p ? (v - p) / Math.abs(p) * 100 : null;
+    return `<button type="button" data-q="${esc(`${c.name} ${suf}`)}"><small>${esc(name(c))}</small><b class="${v < 0 ? 'neg' : ''}">${eurS(v)}</b><span class="tr">${d == null || !isFinite(d) ? '<span></span>' : `<span>${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toLocaleString('fr-FR', {maximumFractionDigits: 1})} %</span>`}${spark(c)}</span></button>`;
+  });
+  if (!tiles.length) return '';
+  const capTxt = PY && ys.length >= 2 ? `Écart avec ${py || 'l\'année précédente'} et courbe de ${ys[0]} à ${ys.at(-1)}, mêmes filtres.` : '';
+  return `<section class="sec"><div class="tiles">${tiles.join('')}</div>${capTxt ? `<p class="lead">${esc(capTxt)}</p>` : ''}</section>`;
+}
+const nextDim = d => { const cs = mainCards(), k = cs.indexOf(d); return cs[k + 1] || cs.find(x => x !== d); };
+const exactQ = (d, v) => `« ${v} »`; // valeur exacte seule : le moteur retrouve son axe
+const warnIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const lowIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6l3 2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+// À surveiller : disponible négatif regroupé par direction, puis le taux le plus bas
+function watchHtml() {
+  if (subv()) return '';
+  const X = roles(); if (X.rec || !X.base) return '';
+  const R = runQ(bandSuffix()); if (!R || !R.rows.length) return '';
+  const g = dimKw('direction') || mainCards()[0]; if (!g) return '';
+  const nd = nextDim(g), suf = bandSuffix(), items = [];
+  if (X.dis) {
+    const neg = new Map();
+    for (const r of R.rows) if (r[X.dis.i] < -0.005) { const k = r[g.i] || 'Non renseigné', o = neg.get(k) || { s: 0, n: 0 }; o.s += r[X.dis.i]; o.n++; neg.set(k, o); }
+    for (const [k, o] of [...neg].sort((a, b) => a[1].s - b[1].s).slice(0, 3))
+      items.push(`<button type="button" class="w n" data-q="${esc(`${X.dis.name} par ${nd ? nd.kw : 'nature'}, ${exactQ(g, k)}, ${suf}`)}">${warnIco}<span><b>${esc(disp(k))}</b><small>${esc(X.dis.name)} négatif · ${o.n} ligne${o.n > 1 ? 's' : ''}</small></span><em>${eurS(o.s)}</em></button>`);
+    if (neg.size > 3) items.push(`<p class="lead">et ${neg.size - 3} autre${neg.size > 4 ? 's' : ''} ${esc(plural(g.name).toLowerCase())} avec des lignes en ${esc(X.dis.name.toLowerCase())} négatif.</p>`);
   }
-  const exM = R.excluded && (f('budgete') || f('bp') || M.measures[0]), exV = exM ? R.excluded[exM.name] : 0;
-  const notes = [exV ? `Hors résultat reporté (chapitres 001 / 002) : ${eur0(exV)}.` : '', rec ? 'Titré = colonne Mandaté du fichier ; taux de titrage = titré ÷ budgété.' : '', M.secDerived ? 'Classement dépenses / recettes déduit du code nature.' : ''].filter(Boolean).join(' ');
-  return `<section class="kf" id="kf"><p>Chiffres clés · ${esc(bandLabel() || 'tout le tableau')}</p>${!R.rows.length ? '<p class="hint">Aucune ligne pour ces filtres dans le fichier.</p>' : `<div class="g">${cells.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${notes ? ' ' + esc(notes) : ''}</p>`}</section>`;
+  // Taux le plus bas parmi les groupes qui pèsent au moins 3 % du total
+  const all = rateOf(X, R.rows), B = sumRows(R.rows, X.base), grp = new Map();
+  for (const r of R.rows) { const k = r[g.i] || 'Non renseigné'; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(r); }
+  const low = [...grp].map(([k, rs]) => ({ k, b: sumRows(rs, X.base), r: rateOf(X, rs) })).filter(o => o.r != null && B && o.b >= B * 0.03 && !/^\s*(?:\S+\s+[-–]\s+)?(pas d|non renseign|sans )/i.test(o.k)).sort((a, b) => a.r - b.r)[0];
+  if (low && all != null && grp.size > 1 && low.r < all - 0.1)
+    items.push(`<button type="button" class="w" data-q="${esc(`${M.rateLabel} par ${nd ? nd.kw : 'nature'}, ${exactQ(g, low.k)}, ${suf}`)}">${lowIco}<span><b>${esc(disp(low.k))}</b><small>${esc(M.rateLabel)} le plus bas (moyenne ${pct(all)})</small></span><em>${pct(low.r)}</em></button>`);
+  const nb = items.filter(s => s.startsWith('<button')).length;
+  return `<section class="sec watch"><div class="t"><h2>À surveiller</h2><span class="lead">${nb ? `${nb} point${nb > 1 ? 's' : ''}` : ''}</span></div>${items.length ? items.join('') : `<p class="lead">Rien à signaler : aucune ligne en ${esc((X.dis ? X.dis.name : 'disponible').toLowerCase())} négatif.</p>`}</section>`;
+}
+// Où va l'argent : barres classées, longueur = base, couches = exécution
+const whereSel = {};
+function whereHtml() {
+  const X = roles(); if (!X.base) return '';
+  const R = runQ(bandSuffix()); if (!R || !R.rows.length) return '';
+  const ds = mainCards().filter(d => d.values.length > 1).slice(0, 3); if (!ds.length) return '';
+  const k = Math.min(whereSel[active] || 0, ds.length - 1), d = ds[k], nd = nextDim(d), suf = bandSuffix();
+  const grp = new Map(); for (const r of R.rows) { const v = r[d.i] || 'Non renseigné'; if (!grp.has(v)) grp.set(v, []); grp.get(v).push(r); }
+  const gs = [...grp].map(([v, rs]) => ({ v, rs, b: sumRows(rs, X.base) })).sort((a, b) => b.b - a.b);
+  const top = gs.slice(0, 5), rest = gs.slice(5), restRows = rest.flatMap(o => o.rs);
+  const rows = top.map(o => ({ ...o, q: nd && nd !== d ? `${X.base.name} par ${nd.kw}, ${exactQ(d, o.v)}, ${suf}` : `${X.base.name}, ${exactQ(d, o.v)}, ${suf}` }));
+  if (rest.length) rows.push({ v: `${rest.length} autre${rest.length > 1 ? 's' : ''}`, rs: restRows, b: sumRows(restRows, X.base), other: true, q: `Liste des ${plural(d.name).toLowerCase()}${suf ? ', ' + suf : ''}` });
+  const max = Math.max(...rows.map(o => o.b), 1);
+  const tabs = ds.length > 1 ? `<div class="wt" role="group">${ds.map((x, j) => `<button type="button" data-where="${j}" class="${j === k ? 'on' : ''}" aria-pressed="${j === k}">${esc(plural(x.name))}</button>`).join('')}</div>` : '';
+  const legend = X.subv ? 'Longueur = sollicité · bleu clair = notifié · bleu foncé = perçu' : X.light ? `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()} · bleu clair = ${X.lightName.toLowerCase()}` : `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()}`;
+  const li = o => { const r = rateOf(X, o.rs); return `<button type="button" class="wr${o.other ? ' o' : ''}" data-q="${esc(o.q)}"><span class="wl"><span>${esc(o.other ? o.v : disp(o.v))}</span><b>${eurS(o.b)}${r != null ? ' · ' + Math.round(r * 100) + ' %' : ''}</b></span><span class="wb" style="width:${Math.max(2, o.b / max * 100).toFixed(1)}%">${layers(X, o.rs, 'bb')}</span></button>`; };
+  return `<section class="sec where"><div class="t"><h2>${X.subv ? 'Où vont les demandes' : "Où va l'argent"}</h2></div>${tabs}<p class="lead">${esc(legend)}</p>${rows.map(li).join('')}</section>`;
 }
 // Explorer : 4 cartes (choisies dans les Réglages, sinon les axes principaux), comptées avec les filtres du bandeau
 let cardPick = {}; try { cardPick = JSON.parse(store.get('cb-cards') || '{}') || {}; } catch {}
@@ -1008,7 +1145,7 @@ function home() {
   const qs = myFavs().map(q => isExample(q) ? bandQ(q) : q), rc = myRecent();
   const mine = `<section class="sec"><div class="t"><h2>Mes questions</h2><button type="button" class="edit" data-edit="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Modifier</button></div>${qs.length ? qs.map(q => `<button type="button" class="myq" data-q="${esc(q)}">${esc(q)}</button>`).join('') : '<p class="lead">Aucune question. Touchez Modifier pour en ajouter.</p>'}<p class="lead">Les questions d'exemple suivent les filtres de l'accueil ; celles que vous écrivez restent telles quelles.</p></section>`;
   const recent = rc.length ? `<section class="sec rec"><h2>Dernières questions</h2><div>${rc.map(r => `<button type="button" data-q="${esc(r.q)}"><b>« ${esc(r.q)} »</b><span>${esc([r.a, ago(r.t)].filter(Boolean).join(' · '))}</span></button>`).join('')}</div></section>` : '';
-  return `<div class="home2">${bandHtml()}${kfHtml()}${mine}${exploreHtml()}${recent}<p class="note" style="margin:0">Maintenez le bouton noir, parlez, relâchez : la réponse s'affiche et elle est lue à voix haute.</p></div>`;
+  return `<div class="home2">${bandHtml()}${kfHtml()}${tilesHtml()}${watchHtml()}${whereHtml()}${mine}${exploreHtml()}${recent}<p class="note" style="margin:0">Maintenez le micro, parlez, relâchez : la réponse s'affiche et elle est lue à voix haute. Ou touchez « Écrire une question ».</p></div>`;
 }
 function goHome(push) {
   document.body.classList.remove('ansmode');
@@ -1336,6 +1473,7 @@ $('main').addEventListener('click', e => {
   if (b.dataset.pin) { const on = togglePin($('cur').dataset.q); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '★ Dans mes questions' : '+ Ajouter à mes questions'; live(on ? 'Ajoutée à Mes questions, sur l\'accueil' : 'Retirée de Mes questions'); return; }
   if (b.dataset.edit) { openSheet('fav'); return; }
   if (b.dataset.band) { band()[b.dataset.band] = b.dataset.v; rerenderHome(); return; }
+  if (b.dataset.where != null) { whereSel[active] = +b.dataset.where; rerenderHome(); return; }
   if (b.dataset.cards) { openSheet('cards'); return; }
   if (b.dataset.ctxreset) { prev = null; const x = b.closest('.ctx'); if (x) x.remove(); live('Contexte effacé : la prochaine question repart de zéro'); return; }
   if (b.dataset.i != null && lastStop) ask(lastStop.q, [...(lastStop.forced || []), lastStop.cross[+b.dataset.i]]);
