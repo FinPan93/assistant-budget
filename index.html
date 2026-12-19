@@ -288,7 +288,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .wr[aria-expanded=true] .wl b::after{transform:rotate(-135deg);margin-bottom:0}
 .wrow.l0.open>.wr .wl span{font-weight:600}
 .wd{display:flex;flex-direction:column;gap:2px;margin:0 0 10px 6px;padding:2px 0 4px 12px;border-left:2px solid var(--rule)}
-.wd .wl{font-size:13.5px;align-items:baseline}.wd .wl span{white-space:normal}.wd .wl b{font-size:13.5px}.wd .wr{padding:8px 0}.wd .wb{margin-top:5px}.wd .bb{height:8px}
+.wrow .wl{align-items:baseline}.wrow .wl span{white-space:normal}.wd .wl{font-size:13.5px}.wd .wl b{font-size:13.5px}.wd .wr{padding:8px 0}.wd .wb{margin-top:5px}.wd .bb{height:8px}
 .wrow.l1.open>.wr .wl span{font-weight:600}
 .wk{margin:6px 0 0;font-size:12.5px;color:var(--mute)}
 .wsay,.wmore{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-top:6px;padding:0 12px;border-radius:999px;background:var(--soft);font:600 13px Inter}
@@ -983,7 +983,10 @@ const prio = d => { const k = PRIO.indexOf(d.kw); return k < 0 ? 99 : k; };
 const kfSel = {};
 const subv = () => M.rateLabel === "Taux d'obtention";
 const yearsOf = () => { const yc = M.cols.find(c => c.isYear); return yc ? [...new Set(M.data.map(r => String(r[yc.i])))].filter(Boolean).sort() : []; };
-const dimKw = k => M.dims.find(d => d.kw === k && !d.secondary);
+// Sans colonne « Pôle », le « Gestionnaire » (sous le « Super gestionnaire » = direction) joue le rôle du pôle
+const dimKw = k => M.dims.find(d => d.kw === k && !d.secondary) || (k === 'pole' && dimKw('direction') ? M.dims.find(d => d.kw === 'gestionnaire' && !d.secondary && d !== dimKw('direction')) : undefined);
+const ROLE_NAME = { direction: ['Direction', 'Directions'], pole: ['Pôle', 'Pôles'], operation: ['Opération', 'Opérations'] };
+const roleName = (d, many) => { for (const k in ROLE_NAME) if (dimKw(k) === d) return ROLE_NAME[k][many ? 1 : 0]; return many ? plural(d.name) : d.name.replace(/s$/, ''); };
 function band() {
   const years = yearsOf();
   if (!kfSel[active]) {
@@ -1182,7 +1185,7 @@ function whereSaid(X, v, rs, kids, kd) {
   if (X.dark) parts.push(`${(X.rec ? 'titré' : X.darkName).toLowerCase()} ${sayNum(c(X.dark))}`);
   if (X.dis && !X.subv) parts.push(`${X.dis.name.toLowerCase()} ${sayNum(c(X.dis))}`);
   if (r != null) parts.push(`taux ${Math.round(r * 100)} pour cent`);
-  const top = kids && kids.length ? ` Le plus gros ${kd ? kd.name.toLowerCase().replace(/s$/, '') : ''} : ${sayVal(shortName(kids[0].v)).toLowerCase()}, ${sayNum(kids[0].b)}.` : '';
+  const top = kids && kids.length ? ` Le plus gros ${kd ? roleName(kd).toLowerCase() : ''} : ${sayVal(shortName(kids[0].v)).toLowerCase()}, ${sayNum(kids[0].b)}.` : '';
   return `${sayVal(shortName(v))} : ${parts.join(', ')}.${top}`;
 }
 function whereHtml() {
@@ -1199,7 +1202,7 @@ function whereHtml() {
   const gs = whereGroups(R.rows, d, X);
   const top = gs.filter(o => !whereNone(o.v)).slice(0, 5), rest = gs.filter(o => !top.includes(o)), restRows = rest.flatMap(o => o.rs);
   const max = Math.max(...top.map(o => o.b), 1);
-  const tabs = ds.length > 1 ? `<div class="wt" role="group">${ds.map((x, j) => `<button type="button" data-where="${j}" class="${j === k ? 'on' : ''}" aria-pressed="${j === k}">${esc(plural(x.name))}</button>`).join('')}</div>` : '';
+  const tabs = ds.length > 1 ? `<div class="wt" role="group">${ds.map((x, j) => `<button type="button" data-where="${j}" class="${j === k ? 'on' : ''}" aria-pressed="${j === k}">${esc(roleName(x, true))}</button>`).join('')}</div>` : '';
   const legend = X.subv ? 'Longueur = sollicité · bleu clair = notifié · bleu foncé = perçu' : X.light ? `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()} · bleu clair = ${X.lightName.toLowerCase()}` : `Longueur = ${X.baseName.toLowerCase()} · bleu foncé = ${X.darkName.toLowerCase()}`;
   const isOpen = path => path.length <= st.p.length && path.every((v, i) => st.p[i] === v);
   // Une ligne : nom (avec code), base · taux, barre ; dépliée : pastilles, « Lire », niveau suivant
@@ -1211,15 +1214,15 @@ function whereHtml() {
     let body = '';
     if (open) {
       const kmax = kids ? Math.max(...kids.map(x => Math.abs(x.b)), 1) : 1, cap = 10, list = kids && !st.more && lvl + 1 === chain.length - 1 && kids.length > cap + 2 ? kids.slice(0, cap) : kids;
-      body = `<div class="wd">${lvl ? '' : whereKv(X, o.rs)}${window.speechSynthesis ? `<button type="button" class="wsay" data-wsay="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Lire</button>` : ''}${kids ? `<p class="wk">${kids.length} ${esc((kids.length > 1 ? plural(kd.name) : kd.name.replace(/s$/, '')).toLowerCase())} · du plus gros ${esc(X.baseName.toLowerCase())} au plus petit</p>${list.map(x => row(x, lvl + 1, me, kmax)).join('')}${list.length < kids.length ? `<button type="button" class="wmore" data-wmore="1">Afficher les ${kids.length - list.length} autres</button>` : ''}` : ''}</div>`;
+      body = `<div class="wd">${lvl ? '' : whereKv(X, o.rs)}${window.speechSynthesis ? `<button type="button" class="wsay" data-wsay="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Lire</button>` : ''}${kids ? `<p class="wk">${kids.length} ${esc(roleName(kd, kids.length > 1).toLowerCase())} · du plus gros ${esc(X.baseName.toLowerCase())} au plus petit</p>${list.map(x => row(x, lvl + 1, me, kmax)).join('')}${list.length < kids.length ? `<button type="button" class="wmore" data-wmore="1">Afficher les ${kids.length - list.length} autres</button>` : ''}` : ''}</div>`;
     }
     const chips = lvl ? whereKv(X, o.rs) : '';
     const tag = kd || lvl === 0 ? `button type="button" class="wr" data-wo="${i}" aria-expanded="${open}"` : 'div class="wr leaf"';
     return `<div class="wrow l${lvl}${open ? ' open' : ''}"><${tag}>${head}${chips}</${tag.split(' ')[0]}>${body}</div>`;
   };
   const other = rest.length ? `<div class="wrow l0"><button type="button" class="wr o" data-q="${esc(`Liste des ${plural(d.name).toLowerCase()}${suf ? ', ' + suf : ''}`)}"><span class="wl"><span>${rest.length} autre${rest.length > 1 ? 's' : ''}</span><b>${eurS(sumRows(restRows, X.base))}</b></span></button></div>` : '';
-  const hint = chain.length > 1 ? `Touchez une ligne pour déplier ses ${plural(chain[1].name).toLowerCase()}.` : 'Touchez une ligne pour voir son exécution.';
-  return `<div class="where">${acc('where', X.subv ? 'Où vont les demandes' : "Où va l'argent", esc(`${plural(d.name)} : ${top.length ? disp(top[0].v) + ' en tête' : ''}`), `${tabs}<p class="lead">${esc(legend)}. ${esc(hint)}</p>${top.map(o => row(o, 0, [], max)).join('')}${other}`)}</div>`;
+  const hint = chain.length > 1 ? `Touchez une ligne pour déplier ses ${roleName(chain[1], true).toLowerCase()}.` : 'Touchez une ligne pour voir son exécution.';
+  return `<div class="where">${acc('where', X.subv ? 'Où vont les demandes' : "Où va l'argent", esc(`${roleName(d, true)} : ${top.length ? disp(top[0].v) + ' en tête' : ''}`), `${tabs}<p class="lead">${esc(legend)}. ${esc(hint)}</p>${top.map(o => row(o, 0, [], max)).join('')}${other}`)}</div>`;
 }
 // Explorer : 4 cartes (choisies dans les Réglages, sinon les axes principaux), comptées avec les filtres du bandeau
 let cardPick = {}; try { cardPick = JSON.parse(store.get('cb-cards') || '{}') || {}; } catch {}
