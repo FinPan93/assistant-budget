@@ -1114,7 +1114,7 @@ function watchHtml() {
     const list = [...grp.values()].sort((x, y) => x.s - y.s);
     watchGroups = list;
     const what = od ? plural(od.name).toLowerCase() : 'lignes', one = od ? od.name.toLowerCase().replace(/s$/, '') : 'ligne';
-    list.slice(0, 5).forEach((gg, j) => items.push(`<button type="button" class="w n" data-watch="${j}">${warnIco}<span><b>${esc(disp(gg.pole || gg.dir || 'Non renseigné'))}</b><small>${gg.pole && gg.dir ? esc(disp(gg.dir)) + ' · ' : ''}${gg.ops.length} ${esc(gg.ops.length > 1 ? what : one)} en négatif</small></span><em>${eurS(gg.s)}</em></button>`));
+    list.slice(0, 5).forEach((gg, j) => items.push(`<button type="button" class="w n" data-watch="${j}">${warnIco}<span><b>${esc(disp(gg.dir || gg.pole || 'Non renseigné'))}</b><small>${gg.pole && gg.dir ? esc(disp(gg.pole)) + ' · ' : ''}${gg.ops.length} ${esc(gg.ops.length > 1 ? what : one)} en négatif</small></span><em>${eurS(gg.s)}</em></button>`));
     if (list.length > 5) items.push(`<p class="lead">et ${list.length - 5} autre${list.length > 6 ? 's' : ''} pôle${list.length > 6 ? 's' : ''} avec des ${esc(what)} en négatif.</p>`);
     const nOps = list.reduce((a, gg) => a + gg.ops.length, 0);
     negInfo = nOps ? `<b class="neg">${nOps} ${esc(nOps > 1 ? what : one)} en négatif · ${eurS(list.reduce((a, gg) => a + gg.s, 0))}</b>` : '';
