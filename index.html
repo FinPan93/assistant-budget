@@ -299,6 +299,8 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .wb .fbar{height:10px;margin-top:0}.kf .fbar{height:14px;background:#fff8}
 .ft{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
 .fac{padding:8px 0;border-bottom:1px solid var(--rule)}.fac:last-child{border-bottom:0}.fac p{margin:3px 0 0;font-size:13px}.fac .fm{color:var(--mute);font-size:12.5px}
+.kf .falert{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;width:100%;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fde4dc;color:#8a1f05;text-align:left;font:500 14px/1.35 Inter}.kf .falert svg{width:22px;height:22px;flex:none}.kf .falert span{flex:1;min-width:0}.kf .falert b{display:inline;font:700 15px/1.3 Inter;color:#8a1f05}.kf .falert i{font-style:normal;white-space:nowrap}
+.fd{margin:0 0 4px!important;font-size:13px!important;font-weight:600;color:var(--ink)}
 .fw{padding:4px 0 8px;border-bottom:1px solid var(--rule)}.fw .fac{border:0;padding-bottom:0}.fw>.fm{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 .kv{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 6px;margin-top:6px}
 .kv>span{display:inline-flex;align-items:baseline;gap:5px;padding:3px 8px;border-radius:8px;background:var(--soft);font-size:12px;color:var(--mute)}
@@ -397,7 +399,7 @@ const E = (() => {
     const iDet = ix(/^d[ée]tail facture/), iPol = ix(/^p[ôo]les?$/), iDir = ix(/^direction/), iMt = ix(/^mt ttc|^montant ttc/);
     if (iDet < 0 || iMt < 0 || !H.some(h => /^fac\s*[<>]/.test(h))) return t;
     const flags = FACT_TR.map(([k, l]) => [H.findIndex(h => h.startsWith('fac') && h.includes(k)), l]).filter(([i]) => i >= 0);
-    const out = [['Direction', 'Pôle', 'Fournisseur', 'Statut', 'Retard', 'Montant TTC', 'Objet (détail)', 'Facture (détail)', 'Date de réception']];
+    const out = [['Direction', 'Pôle', 'Fournisseur', 'Statut', 'Retard', 'Nombre de factures', 'Montant TTC', 'Objet (détail)', 'Facture (détail)', 'Date de réception']];
     for (const r of t.slice(1)) {
       const det = String(r[iDet] || '').trim(); if (!det) continue;
       const parts = det.split('|').map(x => x.trim()), head = parts[0] || '', mid = parts[1] || '', statut = parts.length > 2 ? parts[parts.length - 1] : '';
@@ -406,7 +408,7 @@ const E = (() => {
       const fac = fm ? fm[1].replace(/\s+/g, ' ') : '', objet = (am ? rest.slice(0, am.index) : rest).replace(/\s+/g, ' ').trim();
       const exact = am ? num(am[1]) : NaN, mt = isFinite(exact) ? exact : num(r[iMt]);
       const tr = (flags.find(([i]) => String(r[i]).trim() === '1') || [0, 'Non renseigné'])[1];
-      out.push([iDir >= 0 ? r[iDir] : '', iPol >= 0 ? r[iPol] : '', four.replace(/\s+/g, ' '), statut ? statut.replace(/Acceptee/i, 'Acceptée') : 'Non renseigné', tr, String(mt), objet, fac, recu]);
+      out.push([iDir >= 0 ? r[iDir] : '', iPol >= 0 ? r[iPol] : '', four.replace(/\s+/g, ' '), statut ? statut.replace(/Acceptee/i, 'Acceptée') : 'Non renseigné', tr, '1', String(mt), objet, fac, recu]);
     }
     return out;
   }
@@ -500,7 +502,7 @@ const E = (() => {
       const isYear = /^annee|^exercice|^an$/.test(n);
       const amountName = /montant|budget|mandat|engag|realis|dispo|solde|sollicit|notifi|percu|verse|^bp$|^ens\b/.test(n) && !/^date|^libelle/.test(n);
       const numeric = !isYear && !mg.force.has(i) && (vals.length ? vals.filter(v => !isNaN(num(v))).length / vals.length > 0.9 : amountName);
-      return { name, i, n, isYear, numeric, pct: /%|taux|pourcent/.test(name.toLowerCase()) };
+      return { name, i, n, isYear, numeric, pct: /%|taux|pourcent/.test(name.toLowerCase()), cnt: /^nombre de /.test(n) };
     });
     const data = rows.map(r => cols.map(c => c.numeric ? (isNaN(num(r[c.i])) ? 0 : num(r[c.i])) : String(r[c.i] ?? '').trim()));
     const dims = cols.filter(c => !c.numeric).map(c => {
@@ -534,6 +536,7 @@ const E = (() => {
   }
 
   const SYN = [
+    [/\bttc\b/, ['montant ttc']],
     [/\b(solde|soldes|disponible|disponibles|reste|restant|reliquat)\b/, ['disponible', 'solde']],
     [/\bmandat/, ['mandat']],
     [/\bpaye|\bpaie|\bpaiement/, ['mandat']],
@@ -892,7 +895,9 @@ const SAMPLE = "Année;Section;Sens;Directions;Pôles;Opérations;Natures;BP;Rep
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur = v => v.toLocaleString('fr-FR', {maximumFractionDigits: 2}) + ' €';
-const eur0 = v => Math.round(v).toLocaleString('fr-FR') + ' €';
+// Réponse sur une colonne « Nombre de … » (factures) : les valeurs sont des nombres de factures, pas des euros
+let UNIT = '';
+const eur0 = v => UNIT ? Math.round(v).toLocaleString('fr-FR') + (Math.abs(Math.round(v)) > 1 ? ' factures' : ' facture') : Math.round(v).toLocaleString('fr-FR') + ' €';
 const pct = v => v == null ? '–' : (v * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1}) + ' %';
 const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}} };
 const idb = (mode, fn) => new Promise((ok, ko) => { try { const o = indexedDB.open('assistant-budget', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => ko(o.error); o.onsuccess = () => { const tx = o.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => ko(tx.error); }; } catch (e) { ko(e); } });
@@ -903,7 +908,7 @@ let tables = [], active = null, M = null, prev = null, ctxHtml = '', lastSaid = 
 const cache = new Map();
 const DEMO = { id: 'demo', name: 'Exemple', file: 'fichier anonymisé', date: '', text: SAMPLE, demo: true };
 
-const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleString('fr-FR') + ' euros';
+const sayNum = v => (v < 0 ? 'moins ' : '') + Math.abs(Math.round(v)).toLocaleString('fr-FR') + (UNIT ? (Math.abs(Math.round(v)) > 1 ? ' factures' : ' facture') : ' euros');
 const sayVal = v => String(v).replace(/^\s*[^\s\d]*_[^\s]*\s+[-–]\s+/, '').replace(/\s+-\s+/g, ' ').replace(/N°\s*/g, 'numéro ').replace(/\bdir\.\s*/gi, 'direction ');
 const mName = m => m.n.startsWith('disponible') || m.n.startsWith('solde') ? 'le solde' : m.n.startsWith('mandat') ? 'le mandaté' : m.n.startsWith('engag') ? "l'engagé" : m.n === 'bp' ? 'le BP' : m.n.startsWith('budget') ? 'le budgété' : m.n.startsWith('report') ? 'les reports' : m.n === 'dm' ? 'les DM' : m.n === 'realise' ? 'le réalisé' : m.n === 'encours' ? "l'encours" : m.n === 'bs' ? 'le BS' : m.n === 'montant sollicite' ? 'le montant sollicité' : m.n === 'montant notifie' ? 'le montant notifié' : m.n === 'montant percu' ? 'le montant perçu' : m.name;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -987,7 +992,7 @@ function select2(t, quiet) {
 }
 
 function examples() {
-  if (isFact()) return ['Montant TTC par direction', 'Montant TTC par retard', 'Montant TTC par fournisseur', 'Montant TTC par statut'];
+  if (isFact()) return ['Nombre de factures par direction', 'Nombre de factures de plus de 40 jours par direction', 'Nombre de factures par retard', 'Nombre de factures par statut'];
   const d = n => M.dims.find(x => x.kw === n);
   const yc = M.cols.find(c => c.isYear);
   const ys = yc ? [...new Set(M.data.map(r => String(r[yc.i])))].sort() : [];
@@ -1301,34 +1306,36 @@ function factHome(mine, recent) {
   const bandH = `<div class="fchips" id="fb" role="group" aria-label="Filtres des factures">${chip('dir', F.dir, b.dir || '', 'Toutes les directions')}${chip('statut', F.st, b.statut || '', 'Tous les statuts')}${chip('tr', F.tr, b.tr || '', 'Tous les retards', trs)}</div>`;
   const lab = [b.dir && disp(b.dir), b.statut, b.tr].filter(Boolean).join(' · ');
   // Barre empilée par tranche de retard
-  const stack = rs => { const T = sum(rs) || 1; return `<span class="fbar" aria-hidden="true">${trs.map(t => { const v = sum(rs.filter(r => r[F.tr.i] === t)); return v > 0 ? `<i style="width:${(v / T * 100).toFixed(1)}%;${shade(t)}"></i>` : ''; }).join('')}</span>`; };
+  const stack = rs => { const T = rs.length || 1; return `<span class="fbar" aria-hidden="true">${trs.map(t => { const v = rs.filter(r => r[F.tr.i] === t).length; return v > 0 ? `<i style="width:${(v / T * 100).toFixed(1)}%;${shade(t)}"></i>` : ''; }).join('')}</span>`; };
   if (!rows.length) return `<div class="home2">${bandH}<section class="kf" id="kf"><p>Factures en retard${lab ? ' · ' + esc(lab) : ''}</p><p class="hint">Aucune facture pour ces filtres.</p></section>${mine}${recent}</div>`;
   const T = sum(rows);
   const leg = trs.map(t => { const rs = rows.filter(r => r[F.tr.i] === t); return rs.length ? `<button type="button" data-band="tr" data-v="${esc(b.tr === t ? '' : t)}"><i class="ft" style="${shade(t)}"></i><span>${esc(t)} <b>${rs.length}</b> · ${eurS(sum(rs))}</span></button>` : ''; }).join('');
-  const kf = `<section class="kf" id="kf"><p>Factures en retard${lab ? ' · ' + esc(lab) : ''}</p><div class="hero"><small>Montant TTC en attente</small><span class="hr"><b>${eurS(T)}</b></span><span class="hs">${n(rows)} en retard</span></div>${stack(rows)}<div class="lg">${leg}</div><p class="hint">Touchez une tranche pour filtrer.</p></section>`;
+  const oldest = [...trs].reverse().find(t => t !== 'Moins de 10 jours' && rows.some(r => r[F.tr.i] === t)), ors = oldest ? rows.filter(r => r[F.tr.i] === oldest) : [];
+  const alert = ors.length ? `<button type="button" class="falert" data-band="tr" data-v="${esc(b.tr === oldest ? '' : oldest)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>${ors.length} facture${ors.length > 1 ? 's' : ''}</b> en retard de ${esc(oldest.toLowerCase())} · <i>${eurS(sum(ors))}</i></span></button>` : '';
+  const kf = `<section class="kf" id="kf"><p>Factures en retard${lab ? ' · ' + esc(lab) : ''}</p><div class="hero"><small>Nombre de factures en retard</small><span class="hr"><b>${rows.length}</b></span><span class="hs">${eurS(T)} TTC en attente</span></div>${alert}${stack(rows)}<div class="lg">${leg}</div><p class="hint">Barre = nombre de factures par tranche. Touchez une tranche pour filtrer.</p></section>`;
   // Une facture : fournisseur, objet, n° et date, statut, tranche, montant
-  const one = r => `<div class="fac"><div class="wl"><span><b>${esc(disp(r[F.four.i]))}</b></span><b>${eur0(r[F.mt.i])}</b></div>${F.obj && r[F.obj.i] ? `<p>${esc(r[F.obj.i])}</p>` : ''}<p class="fm">${esc([F.fac && r[F.fac.i], F.rec && r[F.rec.i] ? 'reçue le ' + r[F.rec.i] : ''].filter(Boolean).join(' · '))}</p><span class="kv"><span class="so n">${esc(r[F.tr.i])}</span><span>${esc(r[F.st.i])}</span></span></div>`;
+  const one = (r, where) => `<div class="fac">${where ? `<p class="fd">${esc(disp(r[F.dir.i]))}${F.pole && r[F.pole.i] ? ' | ' + esc(disp(r[F.pole.i])) : ''}</p>` : ''}<div class="wl"><span><b>${esc(disp(r[F.four.i]))}</b></span><b>${eur0(r[F.mt.i])}</b></div>${F.obj && r[F.obj.i] ? `<p>${esc(r[F.obj.i])}</p>` : ''}<p class="fm">${esc([F.fac && r[F.fac.i], F.rec && r[F.rec.i] ? 'reçue le ' + r[F.rec.i] : ''].filter(Boolean).join(' · '))}</p><span class="kv"><span class="so n">${esc(r[F.tr.i])}</span><span>${esc(r[F.st.i])}</span></span></div>`;
   const byAmt = rs => [...rs].sort((a, c) => c[F.mt.i] - a[F.mt.i]);
   // À surveiller : la tranche la plus ancienne présente
   const oldT = [...trs].reverse().find(t => rows.some(r => r[F.tr.i] === t)), old = oldT ? byAmt(rows.filter(r => r[F.tr.i] === oldT)) : [];
-  const watch = old.length && oldT !== 'Moins de 10 jours' ? `<div class="watch">${acc('fwatch', 'À surveiller', `<b style="color:var(--neg)">${esc(n(old))} · ${esc(oldT.toLowerCase())} · ${eurS(sum(old))}</b>`, `${old.slice(0, 5).map(r => `<div class="fw">${one(r)}<p class="fm">${esc(disp(r[F.dir.i]))}${F.pole ? ' · ' + esc(disp(r[F.pole.i])) : ''}</p></div>`).join('')}${old.length > 5 ? `<p class="lead">et ${old.length - 5} autre${old.length - 5 > 1 ? 's' : ''} : touchez la tranche « ${esc(oldT)} » plus haut.</p>` : ''}`)}</div>` : '';
+  const watch = old.length && oldT !== 'Moins de 10 jours' ? `<div class="watch">${acc('fwatch', 'À surveiller', `<b style="color:var(--neg)">${esc(n(old))} · ${esc(oldT.toLowerCase())} · ${eurS(sum(old))}</b>`, `${old.slice(0, 5).map(r => `<div class="fw">${one(r, true)}</div>`).join('')}${old.length > 5 ? `<p class="lead">et ${old.length - 5} autre${old.length - 5 > 1 ? 's' : ''} : touchez la tranche « ${esc(oldT)} » plus haut.</p>` : ''}`)}</div>` : '';
   // Par direction > pôle > factures
   factKeys = [];
-  const groups = (rs, d) => { const g = new Map(); for (const r of rs) { const v = r[d.i] || 'Non renseigné'; if (!g.has(v)) g.set(v, []); g.get(v).push(r); } return [...g].map(([v, rs]) => ({ v, rs, s: sum(rs) })).sort((a, c) => c.s - a.s); };
+  const groups = (rs, d) => { const g = new Map(); for (const r of rs) { const v = r[d.i] || 'Non renseigné'; if (!g.has(v)) g.set(v, []); g.get(v).push(r); } return [...g].map(([v, rs]) => ({ v, rs, s: sum(rs), c: rs.length })).sort((a, c) => (c.c - a.c) || (c.s - a.s)); };
   const isOpen = p => p.length <= st.p.length && p.every((v, i) => st.p[i] === v);
   const lvl = [F.dir, F.pole].filter(Boolean);
   const row = (o, k, path, mx) => {
     const me = [...path, o.v], open = isOpen(me), i = factKeys.push(me) - 1, kd = lvl[k + 1];
-    const head = `<span class="wl"><span>${esc(withCode(o.v))}</span><b>${eurS(o.s)} · ${o.rs.length}</b></span><span class="wb" style="width:${Math.max(4, o.s / mx * 100).toFixed(1)}%">${stack(o.rs)}</span>`;
-    const body = open ? `<div class="wd">${kd ? (() => { const ks = groups(o.rs, kd), km = Math.max(...ks.map(x => x.s), 1); return ks.map(x => row(x, k + 1, me, km)).join(''); })() : byAmt(o.rs).map(one).join('')}</div>` : '';
+    const head = `<span class="wl"><span>${esc(withCode(o.v))}</span><b>${n(o.rs)} · ${eurS(o.s)}</b></span><span class="wb" style="width:${Math.max(4, o.c / mx * 100).toFixed(1)}%">${stack(o.rs)}</span>`;
+    const body = open ? `<div class="wd">${kd ? (() => { const ks = groups(o.rs, kd), km = Math.max(...ks.map(x => x.c), 1); return ks.map(x => row(x, k + 1, me, km)).join(''); })() : byAmt(o.rs).map(one).join('')}</div>` : '';
     return `<div class="wrow l${k}${open ? ' open' : ''}"><button type="button" class="wr" data-fo="${i}" aria-expanded="${open}">${head}</button>${body}</div>`;
   };
-  const gs = groups(rows, F.dir), gmax = Math.max(...gs.map(x => x.s), 1);
-  const where = `<div class="where">${acc('fwhere', 'Par direction', esc(`${gs.length} direction${gs.length > 1 ? 's' : ''} · ${disp(gs[0].v)} en tête`), `<p class="lead">Longueur = montant TTC · couleur = retard (plus foncé = plus ancien). Touchez une direction pour ses pôles, puis un pôle pour ses factures.</p>${gs.map(o => row(o, 0, [], gmax)).join('')}`)}</div>`;
+  const gs = groups(rows, F.dir), gmax = Math.max(...gs.map(x => x.c), 1);
+  const where = `<div class="where">${acc('fwhere', 'Par direction', esc(`${gs.length} direction${gs.length > 1 ? 's' : ''} · ${disp(gs[0].v)} en tête (${gs[0].c})`), `<p class="lead">Longueur = nombre de factures · couleur = retard (plus foncé = plus ancien). Touchez une direction pour ses pôles, puis un pôle pour ses factures.</p>${gs.map(o => row(o, 0, [], gmax)).join('')}`)}</div>`;
   // Par statut
-  const ss = groups(rows, F.st), smax = Math.max(...ss.map(x => x.s), 1);
-  const stat = `<div class="where">${acc('fstat', 'Par statut', esc(ss.map(x => `${x.rs.length} ${x.v.toLowerCase()}`).join(' · ')), ss.map(o => `<div class="wrow l0"><button type="button" class="wr" data-band="statut" data-v="${esc(b.statut === o.v ? '' : o.v)}"><span class="wl"><span>${esc(o.v)}</span><b>${eurS(o.s)} · ${o.rs.length}</b></span><span class="wb" style="width:${Math.max(4, o.s / smax * 100).toFixed(1)}%">${stack(o.rs)}</span></button></div>`).join(''))}</div>`;
-  return `<div class="home2">${bandH}${kf}${watch}${where}${stat}${mine}${recent}<p class="note" style="margin:0">Montants TTC repris du détail de chaque facture. Maintenez le micro pour poser une question, par exemple « Montant TTC par direction ».</p></div>`;
+  const ss = groups(rows, F.st), smax = Math.max(...ss.map(x => x.c), 1);
+  const stat = `<div class="where">${acc('fstat', 'Par statut', esc(ss.map(x => `${x.rs.length} ${x.v.toLowerCase()}`).join(' · ')), ss.map(o => `<div class="wrow l0"><button type="button" class="wr" data-band="statut" data-v="${esc(b.statut === o.v ? '' : o.v)}"><span class="wl"><span>${esc(o.v)}</span><b>${n(o.rs)} · ${eurS(o.s)}</b></span><span class="wb" style="width:${Math.max(4, o.c / smax * 100).toFixed(1)}%">${stack(o.rs)}</span></button></div>`).join(''))}</div>`;
+  return `<div class="home2">${bandH}${kf}${watch}${where}${stat}${mine}${recent}<p class="note" style="margin:0">Montants TTC repris du détail de chaque facture. Maintenez le micro pour poser une question, par exemple « Nombre de factures par pôle ».</p></div>`;
 }
 function home() {
   const qs = myFavs().map(q => isExample(q) ? bandQ(q) : q), rc = myRecent();
@@ -1380,7 +1387,7 @@ function label(P) {
   const f = Object.entries(P.filters).map(([k, v]) => v.length > 1 ? `${v.length} ${k.toLowerCase()}` : disp(v[0])).join(' · ');
   return [P.rate && !P.rank ? M.rateLabel : P.allMeasures ? 'Synthèse' : P.measures[0].name, f, P.years.join(', ')].filter(Boolean).join(' · ');
 }
-const bigNum = v => { const s = eur0(v).replace(' €', ''); return `<div class="big${v < 0 ? ' neg' : ''}">${esc(s)}<i>€</i></div>`; };
+const bigNum = v => { const s = eur0(v).replace(/ (€|factures?)$/, ''); return `<div class="big${v < 0 ? ' neg' : ''}">${esc(s)}<i>${UNIT ? (Math.abs(Math.round(v)) > 1 ? 'factures' : 'facture') : '€'}</i></div>`; };
 // Fraîcheur des données : date d'import, alerte au-delà de 30 jours
 const ageDays = t => { if (!t || t.demo) return null; let ts = t.ts; if (!ts) { const m = String(t.date || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); ts = m ? new Date(+m[3], m[2] - 1, +m[1]).getTime() : null; } return ts == null ? null : Math.max(0, Math.floor((Date.now() - ts) / 864e5)); };
 function fresh() { const t = tables.find(x => x.id === active), a = ageDays(t); if (a == null) return ''; return a > 30 ? `<p class="fresh old">Données du ${esc(t.date)}, il y a ${a} jours : pensez à mettre à jour le fichier.</p>` : `<p class="fresh">Données du ${esc(t.date)}</p>`; }
@@ -1509,10 +1516,13 @@ function switchTable(q) {
   return q;
 }
 
-function ask(q, forced) {
+function ask(q, forced) { try { ask0(q, forced); } finally { UNIT = ''; } }
+function ask0(q, forced) {
+  UNIT = '';
   q = (q || '').trim(); if (!q || !M) return;
   if (!forced) q = switchTable(q);
   const P = E.parse(M, q, forced ? prev && prev.prev : prev, forced); prev = P;
+  if (P.measures.length && P.measures.every(c => c.cnt)) UNIT = 'fac';
   // Mode conversation : rappel du contexte repris de la question précédente, avec une croix pour repartir de zéro
   ctxHtml = P.followed ? `<div class="ctx"><span><small>Contexte repris de la question précédente</small>${esc([...Object.values(P.filters).map(v => v.length > 1 ? v.map(disp).join(' + ') : disp(v[0])), P.years.join(P.compare ? ' vs ' : ', '), P.group ? 'par ' + P.group.name.toLowerCase().replace(/s$/, '') : ''].filter(Boolean).join(' · ') || 'tout le tableau')}</span><button type="button" data-ctxreset="1" aria-label="Effacer le contexte et repartir de zéro" title="Repartir de zéro">✕</button></div>` : '';
   const stop = stopSpeech(P);
