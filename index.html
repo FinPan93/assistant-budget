@@ -295,6 +295,11 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .wsay,.wmore{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-top:6px;padding:0 12px;border-radius:999px;background:var(--soft);font:600 13px Inter}
 .wsay svg{width:16px;height:16px}
 @media(prefers-reduced-motion:reduce){.wr[aria-expanded] .wl b::after{transition:none}}
+.fbar{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden;background:var(--track);margin-top:12px}.fbar i{display:block;height:100%;background:var(--c)}
+.wb .fbar{height:10px;margin-top:0}.kf .fbar{height:14px;background:#fff8}
+.ft{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.fac{padding:8px 0;border-bottom:1px solid var(--rule)}.fac:last-child{border-bottom:0}.fac p{margin:3px 0 0;font-size:13px}.fac .fm{color:var(--mute);font-size:12.5px}
+.fw{padding:4px 0 8px;border-bottom:1px solid var(--rule)}.fw .fac{border:0;padding-bottom:0}.fw>.fm{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 .kv{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 6px;margin-top:6px}
 .kv>span{display:inline-flex;align-items:baseline;gap:5px;padding:3px 8px;border-radius:8px;background:var(--soft);font-size:12px;color:var(--mute)}
 .kv b{font:700 13px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -381,7 +386,29 @@ const E = (() => {
       else f += c;
     }
     if (f || row.length) { row.push(f); out.push(row); }
-    return out.filter(r => r.some(x => x.trim() !== ''));
+    return factPrep(out.filter(r => r.some(x => x.trim() !== '')));
+  }
+  // Export « Factures en retard » (Poles ; Détail Facture ; Direction ; drapeaux de retard 0/1 ; Mt TTC) :
+  // remis à plat en Direction, Pôle, Fournisseur, Statut, Retard, Montant TTC (+ détails secondaires)
+  const FACT_TR = [['plus_40', 'Plus de 40 jours'], ['30_40', '30 à 40 jours'], ['20_30', '20 à 30 jours'], ['> 20', 'Plus de 20 jours'], ['entre 10', '10 à 20 jours'], ['< 10', 'Moins de 10 jours']];
+  function factPrep(t) {
+    if (!t.length) return t;
+    const H = t[0].map(h => String(h).trim().toLowerCase()), ix = re => H.findIndex(h => re.test(h));
+    const iDet = ix(/^d[ée]tail facture/), iPol = ix(/^p[ôo]les?$/), iDir = ix(/^direction/), iMt = ix(/^mt ttc|^montant ttc/);
+    if (iDet < 0 || iMt < 0 || !H.some(h => /^fac\s*[<>]/.test(h))) return t;
+    const flags = FACT_TR.map(([k, l]) => [H.findIndex(h => h.startsWith('fac') && h.includes(k)), l]).filter(([i]) => i >= 0);
+    const out = [['Direction', 'Pôle', 'Fournisseur', 'Statut', 'Retard', 'Montant TTC', 'Objet (détail)', 'Facture (détail)', 'Date de réception']];
+    for (const r of t.slice(1)) {
+      const det = String(r[iDet] || '').trim(); if (!det) continue;
+      const parts = det.split('|').map(x => x.trim()), head = parts[0] || '', mid = parts[1] || '', statut = parts.length > 2 ? parts[parts.length - 1] : '';
+      const hm = head.match(/^\s*\d+\s*-\s*(.*?)\s*-\s*(\d\d\/\d\d\/\d\d(?:\d\d)?)\s*$/), four = hm ? hm[1] : head, recu = hm ? hm[2] : '';
+      const fm = mid.match(/^(.*?\bDU\s+\d\d\/\d\d\/\d{4})/i), rest = fm ? mid.slice(fm[0].length) : mid, am = rest.match(/(?:^|\s)(-?\d{1,3}(?:[\s.]\d{3})*(?:,\d+)?)\s*€\s*$/);
+      const fac = fm ? fm[1].replace(/\s+/g, ' ') : '', objet = (am ? rest.slice(0, am.index) : rest).replace(/\s+/g, ' ').trim();
+      const exact = am ? num(am[1]) : NaN, mt = isFinite(exact) ? exact : num(r[iMt]);
+      const tr = (flags.find(([i]) => String(r[i]).trim() === '1') || [0, 'Non renseigné'])[1];
+      out.push([iDir >= 0 ? r[iDir] : '', iPol >= 0 ? r[iPol] : '', four.replace(/\s+/g, ' '), statut ? statut.replace(/Acceptee/i, 'Acceptée') : 'Non renseigné', tr, String(mt), objet, fac, recu]);
+    }
+    return out;
   }
 
   const num = v => {
@@ -960,6 +987,7 @@ function select2(t, quiet) {
 }
 
 function examples() {
+  if (isFact()) return ['Montant TTC par direction', 'Montant TTC par retard', 'Montant TTC par fournisseur', 'Montant TTC par statut'];
   const d = n => M.dims.find(x => x.kw === n);
   const yc = M.cols.find(c => c.isYear);
   const ys = yc ? [...new Set(M.data.map(r => String(r[yc.i])))].sort() : [];
@@ -1253,10 +1281,60 @@ function cardsSheet() {
 }
 const isExample = q => examples().includes(q);
 const ago = ts => { const m = Math.round((Date.now() - ts) / 6e4); if (m < 1) return "à l'instant"; if (m < 60) return `il y a ${m} min`; const h = Math.round(m / 60); if (h < 24) return `il y a ${h} h`; return h < 48 ? 'hier' : new Date(ts).toLocaleDateString('fr-FR'); };
+// Factures en retard : accueil dédié (total, tranches de retard, plus de 40 jours, direction > pôle > factures, statut)
+const isFact = () => !!(M && M.measures.some(c => c.n === 'montant ttc') && M.dims.some(d => d.name === 'Retard'));
+const FACT_ORDER = ['Moins de 10 jours', '10 à 20 jours', 'Plus de 20 jours', '20 à 30 jours', '30 à 40 jours', 'Plus de 40 jours', 'Non renseigné'];
+const factOpen = {};
+let factKeys = [];
+function factCtx() {
+  const col = n => M.cols.find(c => c.name === n), d = n => M.dims.find(x => x.name === n);
+  return { dir: d('Direction'), pole: d('Pôle'), four: d('Fournisseur'), st: d('Statut'), tr: d('Retard'), mt: M.measures.find(c => c.n === 'montant ttc'), obj: col('Objet (détail)'), fac: col('Facture (détail)'), rec: col('Date de réception') };
+}
+function factHome(mine, recent) {
+  const F = factCtx(), b = band(), st = factOpen[active] || (factOpen[active] = { p: [] });
+  const rows = M.data.filter(r => (!b.dir || r[F.dir.i] === b.dir) && (!b.statut || r[F.st.i] === b.statut) && (!b.tr || r[F.tr.i] === b.tr));
+  const sum = rs => rs.reduce((a, r) => a + (r[F.mt.i] || 0), 0), n = rs => `${rs.length} facture${rs.length > 1 ? 's' : ''}`;
+  const trs = FACT_ORDER.filter(t => M.data.some(r => r[F.tr.i] === t));
+  const RAMP = ['#f3c7a6', '#e99b6b', '#d9683a', '#c4320a', '#7f1d06'], shade = t => { const k = trs.indexOf(t); return `--c:${RAMP[Math.round((trs.length > 1 ? k / (trs.length - 1) : 1) * (RAMP.length - 1))]}`; };
+  // Bandeau : direction, statut, retard
+  const chip = (key, d, cur, all, list) => { const vs = list || (d ? d.values.map(v => v.v) : []); return vs.length < 2 ? '' : `<label class="fchip${cur ? ' on' : ''}"><span class="vh">${esc(d ? d.name : key)}</span><select data-band="${key}"><option value="">${esc(all)}</option>${vs.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(disp(v))}</option>`).join('')}</select></label>`; };
+  const bandH = `<div class="fchips" id="fb" role="group" aria-label="Filtres des factures">${chip('dir', F.dir, b.dir || '', 'Toutes les directions')}${chip('statut', F.st, b.statut || '', 'Tous les statuts')}${chip('tr', F.tr, b.tr || '', 'Tous les retards', trs)}</div>`;
+  const lab = [b.dir && disp(b.dir), b.statut, b.tr].filter(Boolean).join(' · ');
+  // Barre empilée par tranche de retard
+  const stack = rs => { const T = sum(rs) || 1; return `<span class="fbar" aria-hidden="true">${trs.map(t => { const v = sum(rs.filter(r => r[F.tr.i] === t)); return v > 0 ? `<i style="width:${(v / T * 100).toFixed(1)}%;${shade(t)}"></i>` : ''; }).join('')}</span>`; };
+  if (!rows.length) return `<div class="home2">${bandH}<section class="kf" id="kf"><p>Factures en retard${lab ? ' · ' + esc(lab) : ''}</p><p class="hint">Aucune facture pour ces filtres.</p></section>${mine}${recent}</div>`;
+  const T = sum(rows);
+  const leg = trs.map(t => { const rs = rows.filter(r => r[F.tr.i] === t); return rs.length ? `<button type="button" data-band="tr" data-v="${esc(b.tr === t ? '' : t)}"><i class="ft" style="${shade(t)}"></i><span>${esc(t)} <b>${rs.length}</b> · ${eurS(sum(rs))}</span></button>` : ''; }).join('');
+  const kf = `<section class="kf" id="kf"><p>Factures en retard${lab ? ' · ' + esc(lab) : ''}</p><div class="hero"><small>Montant TTC en attente</small><span class="hr"><b>${eurS(T)}</b></span><span class="hs">${n(rows)} en retard</span></div>${stack(rows)}<div class="lg">${leg}</div><p class="hint">Touchez une tranche pour filtrer.</p></section>`;
+  // Une facture : fournisseur, objet, n° et date, statut, tranche, montant
+  const one = r => `<div class="fac"><div class="wl"><span><b>${esc(disp(r[F.four.i]))}</b></span><b>${eur0(r[F.mt.i])}</b></div>${F.obj && r[F.obj.i] ? `<p>${esc(r[F.obj.i])}</p>` : ''}<p class="fm">${esc([F.fac && r[F.fac.i], F.rec && r[F.rec.i] ? 'reçue le ' + r[F.rec.i] : ''].filter(Boolean).join(' · '))}</p><span class="kv"><span class="so n">${esc(r[F.tr.i])}</span><span>${esc(r[F.st.i])}</span></span></div>`;
+  const byAmt = rs => [...rs].sort((a, c) => c[F.mt.i] - a[F.mt.i]);
+  // À surveiller : la tranche la plus ancienne présente
+  const oldT = [...trs].reverse().find(t => rows.some(r => r[F.tr.i] === t)), old = oldT ? byAmt(rows.filter(r => r[F.tr.i] === oldT)) : [];
+  const watch = old.length && oldT !== 'Moins de 10 jours' ? `<div class="watch">${acc('fwatch', 'À surveiller', `<b style="color:var(--neg)">${esc(n(old))} · ${esc(oldT.toLowerCase())} · ${eurS(sum(old))}</b>`, `${old.slice(0, 5).map(r => `<div class="fw">${one(r)}<p class="fm">${esc(disp(r[F.dir.i]))}${F.pole ? ' · ' + esc(disp(r[F.pole.i])) : ''}</p></div>`).join('')}${old.length > 5 ? `<p class="lead">et ${old.length - 5} autre${old.length - 5 > 1 ? 's' : ''} : touchez la tranche « ${esc(oldT)} » plus haut.</p>` : ''}`)}</div>` : '';
+  // Par direction > pôle > factures
+  factKeys = [];
+  const groups = (rs, d) => { const g = new Map(); for (const r of rs) { const v = r[d.i] || 'Non renseigné'; if (!g.has(v)) g.set(v, []); g.get(v).push(r); } return [...g].map(([v, rs]) => ({ v, rs, s: sum(rs) })).sort((a, c) => c.s - a.s); };
+  const isOpen = p => p.length <= st.p.length && p.every((v, i) => st.p[i] === v);
+  const lvl = [F.dir, F.pole].filter(Boolean);
+  const row = (o, k, path, mx) => {
+    const me = [...path, o.v], open = isOpen(me), i = factKeys.push(me) - 1, kd = lvl[k + 1];
+    const head = `<span class="wl"><span>${esc(withCode(o.v))}</span><b>${eurS(o.s)} · ${o.rs.length}</b></span><span class="wb" style="width:${Math.max(4, o.s / mx * 100).toFixed(1)}%">${stack(o.rs)}</span>`;
+    const body = open ? `<div class="wd">${kd ? (() => { const ks = groups(o.rs, kd), km = Math.max(...ks.map(x => x.s), 1); return ks.map(x => row(x, k + 1, me, km)).join(''); })() : byAmt(o.rs).map(one).join('')}</div>` : '';
+    return `<div class="wrow l${k}${open ? ' open' : ''}"><button type="button" class="wr" data-fo="${i}" aria-expanded="${open}">${head}</button>${body}</div>`;
+  };
+  const gs = groups(rows, F.dir), gmax = Math.max(...gs.map(x => x.s), 1);
+  const where = `<div class="where">${acc('fwhere', 'Par direction', esc(`${gs.length} direction${gs.length > 1 ? 's' : ''} · ${disp(gs[0].v)} en tête`), `<p class="lead">Longueur = montant TTC · couleur = retard (plus foncé = plus ancien). Touchez une direction pour ses pôles, puis un pôle pour ses factures.</p>${gs.map(o => row(o, 0, [], gmax)).join('')}`)}</div>`;
+  // Par statut
+  const ss = groups(rows, F.st), smax = Math.max(...ss.map(x => x.s), 1);
+  const stat = `<div class="where">${acc('fstat', 'Par statut', esc(ss.map(x => `${x.rs.length} ${x.v.toLowerCase()}`).join(' · ')), ss.map(o => `<div class="wrow l0"><button type="button" class="wr" data-band="statut" data-v="${esc(b.statut === o.v ? '' : o.v)}"><span class="wl"><span>${esc(o.v)}</span><b>${eurS(o.s)} · ${o.rs.length}</b></span><span class="wb" style="width:${Math.max(4, o.s / smax * 100).toFixed(1)}%">${stack(o.rs)}</span></button></div>`).join(''))}</div>`;
+  return `<div class="home2">${bandH}${kf}${watch}${where}${stat}${mine}${recent}<p class="note" style="margin:0">Montants TTC repris du détail de chaque facture. Maintenez le micro pour poser une question, par exemple « Montant TTC par direction ».</p></div>`;
+}
 function home() {
   const qs = myFavs().map(q => isExample(q) ? bandQ(q) : q), rc = myRecent();
   const mine = `<section class="sec"><div class="t"><h2>Mes questions</h2><button type="button" class="edit" data-edit="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Modifier</button></div>${qs.length ? qs.map(q => `<button type="button" class="myq" data-q="${esc(q)}">${esc(q)}</button>`).join('') : '<p class="lead">Aucune question. Touchez Modifier pour en ajouter.</p>'}<p class="lead">Les questions d'exemple suivent les filtres de l'accueil ; celles que vous écrivez restent telles quelles.</p></section>`;
   const recent = rc.length ? `<section class="sec rec"><h2>Dernières questions</h2><div>${rc.map(r => `<button type="button" data-q="${esc(r.q)}"><b>« ${esc(r.q)} »</b><span>${esc([r.a, ago(r.t)].filter(Boolean).join(' · '))}</span></button>`).join('')}</div></section>` : '';
+  if (isFact()) return factHome(mine, recent);
   return `<div class="home2">${bandHtml()}${kfHtml()}${tilesHtml()}${watchHtml()}${whereHtml()}${mine}${exploreHtml()}${recent}<p class="note" style="margin:0">Maintenez le micro, parlez, relâchez : la réponse s'affiche et elle est lue à voix haute. Ou touchez « Écrire une question ».</p></div>`;
 }
 function goHome(push) {
@@ -1590,6 +1668,7 @@ $('main').addEventListener('click', e => {
   if (b.dataset.watch != null) { watchView(b.dataset.watch); return; }
   if (b.dataset.wo != null) { const w = whereKeys[+b.dataset.wo], cur = whereOpen[active] && whereOpen[active].k === w.k ? whereOpen[active].p : [], on = w.p.length <= cur.length && w.p.every((v, i) => cur[i] === v), p = on ? w.p.slice(0, -1) : w.p;
     whereOpen[active] = { k: w.k, p, more: false }; rerenderHome(); const j = whereKeys.findIndex(x => x.p.length === w.p.length && x.p.every((v, i) => v === w.p[i])); const nb = j >= 0 && $('main').querySelector(`[data-wo="${j}"]`); if (nb) nb.focus({preventScroll: true}); return; }
+  if (b.dataset.fo != null) { const p = factKeys[+b.dataset.fo], st = factOpen[active], on = p.length <= st.p.length && p.every((v, i) => st.p[i] === v); st.p = on ? p.slice(0, -1) : p; rerenderHome(); const j = factKeys.findIndex(x => x.length === p.length && x.every((v, i) => v === p[i])); const nb = j >= 0 && $('main').querySelector(`[data-fo="${j}"]`); if (nb) nb.focus({preventScroll: true}); return; }
   if (b.dataset.wsay != null) { const w = whereKeys[+b.dataset.wsay]; if (w && w.said) talk(w.said); return; }
   if (b.dataset.wmore) { if (whereOpen[active]) whereOpen[active].more = true; rerenderHome(); return; }
   if (b.dataset.cards) { openSheet('cards'); return; }
@@ -1670,7 +1749,7 @@ function store1(t, text, file, url) {
   const ts = Date.now();
   if (t && !t.demo) { Object.assign(t, { text, file, date, ts }); if (url) t.url = url; }
   else {
-    const name = $('tname').value.trim() || ['Budget', 'Subventions', 'Masse salariale'].find(n => !tables.some(x => x.name === n)) || 'Tableau ' + (tables.length + 1);
+    const name = $('tname').value.trim() || (tmp.dims.some(d => d.name === 'Retard') && !tables.some(x => x.name === 'Factures') ? 'Factures' : '') || ['Budget', 'Subventions', 'Masse salariale'].find(n => !tables.some(x => x.name === n)) || 'Tableau ' + (tables.length + 1);
     t = { id: 't' + ts, name, file, date, ts, text, url };
     tables = tables.filter(x => !x.demo); tables.push(t);
   }
