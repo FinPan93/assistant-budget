@@ -1078,9 +1078,9 @@ function kfHtml() {
   const sub = X.subv ? `${eurS(sumRows(rs, X.light))} notifiés sur ${eurS(B)} sollicités` : `${eurS(used)} ${X.rec ? 'titrés' : X.lightAdds && X.light ? 'engagés ou mandatés' : 'réalisés'} sur ${eurS(B)} ${X.baseName === 'Budgété' ? 'budgétés' : 'de ' + X.baseName}`;
   const exM = R.excluded && (X.bud || X.bp || M.measures[0]), exV = exM ? R.excluded[exM.name] : 0;
   const notes = [exV ? `Hors résultat reporté (chapitres 001 / 002) : ${eur0(exV)}.` : '', X.rec ? 'Titré = colonne Mandaté du fichier ; taux de titrage = titré ÷ budgété.' : '', M.secDerived ? 'Classement dépenses / recettes déduit du code nature.' : ''].filter(Boolean).join(' ');
-  const gaugeLabel = `${rateName} ${pct(rate)}${over ? ', dépassement du ' + X.baseName.toLowerCase() : ''}`;
+  const gaugeLabel = `${X.subv ? 'Notifié / sollicité' : rateName} ${pct(rate)}${over ? ', dépassement du ' + X.baseName.toLowerCase() : ''}`;
   return `<section class="kf" id="kf">${head}
-<button type="button" class="hero" data-q="${esc(`${rateName === 'Taux de titrage' ? 'Mandaté' : rateName} ${suf}`)}"><small>${esc(rateName)}</small><span class="hr"><b>${pct(rate)}</b>${delta}</span><span class="hs">${esc(sub)}</span></button>
+<button type="button" class="hero" data-q="${esc(`${rateName === 'Taux de titrage' ? 'Mandaté' : rateName} ${suf}`)}"><small>${esc(X.subv ? 'Notifié / sollicité' : rateName)}</small><span class="hr"><b>${pct(rate)}</b>${delta}</span><span class="hs">${esc(sub)}</span></button>
 ${B ? `<div class="gauge" role="img" aria-label="${esc(gaugeLabel)}">${layers(X, rs, 'gb')}${bpPos != null ? `<em style="left:${bpPos.toFixed(1)}%"></em>` : ''}</div>` : ''}
 ${over ? `<p class="ov"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dépassement : ${eurS(used - B)} au-delà du ${esc(X.baseName.toLowerCase())}</p>` : ''}
 <div class="lg">${leg.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${notes ? ' ' + esc(notes) : ''}</p></section>`;
@@ -1088,6 +1088,8 @@ ${over ? `<p class="ov"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12
 // Chiffres clés avec écart N-1 et courbe sur toutes les années
 function tilesHtml() {
   const b = band(), X = roles(), R = runQ(bandSuffix()); if (!R || !R.rows.length) return '';
+  // Subventions : sollicité, notifié, perçu sont déjà dans la carte verte, pas de cartes en double
+  if (X.subv) return '';
   const PY = perYear(X), ys = yearsOf().filter(y => PY && PY[y]), py = b.y && yearsOf()[yearsOf().indexOf(b.y) - 1], suf = bandSuffix();
   const name = c => X.rec && c === X.man ? 'Titré' : c === X.bud ? 'Budgété' : cap(c.name.replace(/^Montant /i, ''));
   const spark = c => { if (!PY || ys.length < 2) return ''; const v = ys.map(y => sumRows(PY[y].rs, c)), lo = Math.min(...v), hi = Math.max(...v), k = hi - lo || 1; const pts = v.map((x, j) => [2 + j * 60 / (v.length - 1), 19 - (x - lo) / k * 15]); const cur = ys.indexOf(b.y), cp = pts[cur >= 0 ? cur : pts.length - 1]; return `<svg class="sp" viewBox="0 0 64 22" aria-hidden="true"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${cp[0].toFixed(1)}" cy="${cp[1].toFixed(1)}" r="3"/></svg>`; };
