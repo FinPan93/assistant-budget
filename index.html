@@ -243,6 +243,7 @@ form.type button{background:var(--btn);color:var(--on-btn);border-radius:14px;pa
 .hr b{font:700 clamp(48px,15vw,60px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .dl{font:600 13px Inter}
 .hs{display:block;font-size:13.5px;margin-top:4px}
+.hr.sv b{font-size:clamp(34px,10vw,44px);white-space:nowrap}.hr.sv i{font-style:normal;font-size:.62em;font-weight:600;color:#26332b}.hs .dl{margin-left:6px}
 .gauge{position:relative;margin-top:16px}
 .gb{position:relative;display:block;height:22px;border-radius:6px;background:#fff;overflow:hidden}
 .gb i,.bb i{position:absolute;left:0;top:0;bottom:0}
@@ -1080,7 +1081,7 @@ function kfHtml() {
   const notes = [exV ? `Hors résultat reporté (chapitres 001 / 002) : ${eur0(exV)}.` : '', X.rec ? 'Titré = colonne Mandaté du fichier ; taux de titrage = titré ÷ budgété.' : '', M.secDerived ? 'Classement dépenses / recettes déduit du code nature.' : ''].filter(Boolean).join(' ');
   const gaugeLabel = `${X.subv ? 'Notifié / sollicité' : rateName} ${pct(rate)}${over ? ', dépassement du ' + X.baseName.toLowerCase() : ''}`;
   return `<section class="kf" id="kf">${head}
-<button type="button" class="hero" data-q="${esc(`${rateName === 'Taux de titrage' ? 'Mandaté' : rateName} ${suf}`)}"><small>${esc(X.subv ? 'Notifié / sollicité' : rateName)}</small><span class="hr"><b>${pct(rate)}</b>${delta}</span><span class="hs">${esc(sub)}</span></button>
+<button type="button" class="hero" data-q="${esc(`${rateName === 'Taux de titrage' ? 'Mandaté' : rateName} ${suf}`)}"><small>${esc(X.subv ? 'Notifié / sollicité' : rateName)}</small>${X.subv ? `<span class="hr sv"><b>${eurS(sumRows(rs, X.light))} <i>/ ${eurS(B)}</i></b></span><span class="hs">${pct(rate)} du sollicité est notifié${delta ? ' ' + delta : ''}</span>` : `<span class="hr"><b>${pct(rate)}</b>${delta}</span><span class="hs">${esc(sub)}</span>`}</button>
 ${B ? `<div class="gauge" role="img" aria-label="${esc(gaugeLabel)}">${layers(X, rs, 'gb')}${bpPos != null ? `<em style="left:${bpPos.toFixed(1)}%"></em>` : ''}</div>` : ''}
 ${over ? `<p class="ov"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dépassement : ${eurS(used - B)} au-delà du ${esc(X.baseName.toLowerCase())}</p>` : ''}
 <div class="lg">${leg.join('')}</div><p class="hint">Touchez un chiffre pour le détail.${notes ? ' ' + esc(notes) : ''}</p></section>`;
