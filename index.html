@@ -1370,13 +1370,16 @@ function listView(d, rowsIn, P) {
     if (date) { const x = toD(r[date.i]); if (x && (!g.dt || x > g.dt)) g.dt = x; }
     agg.set(k, g);
   }
-  const rows = [...agg.entries()].sort((x, y) => y[1].a - x[1].a);
+  let rows = [...agg.entries()].sort((x, y) => y[1].a - x[1].a);
+  // « projets notifiés » : mesure nommée dans la question, on ne garde que les lignes qui en ont ; « avec leur montant » : montants lus à voix haute
+  const qn = P && P.q ? E.norm(P.q) : '', named = a && /notifi|sollicit|percu|mandat|engag|budget|disponib|solde|titre/.test(qn), withAmt = a && (named || /\bmontants?\b|\bavec\b|\bcombien\b/.test(qn));
+  if (named && rows.some(r => r[1].a)) rows = rows.filter(r => r[1].a);
   const max = Math.max(...rows.map(r => Math.abs(r[1].a)));
   const art = plural(d.name).toLowerCase();
   const filt = P ? Object.values(P.filters).map(v => v.map(x => disp(x)).join(', ')).concat(P.years).join(' · ') : '';
   const sfilt = P ? Object.values(P.filters).map(v => v.map(x => sayVal(shortName(x)).toLowerCase()).join(' et ')).concat(P.years).join(', ') : '';
   if (!rows.length) return { h: `<div class="ans"><small>Liste · ${esc(d.name)}${filt ? ' · ' + esc(filt) : ''}</small><div class="big t">Aucun</div></div>`, said: `Aucun résultat${sfilt ? ' pour ' + sfilt : ''}.` };
-  const said = `${rows.length} ${art}${sfilt ? ' pour ' + sfilt : ''} : ${rows.slice(0, 12).map(([k]) => sayVal(shortName(k)).toLowerCase()).join(', ')}${rows.length > 12 ? `, et ${rows.length - 12} autres à l'écran` : ''}.`;
+  const said = `${rows.length} ${art}${sfilt ? ' pour ' + sfilt : ''} : ${rows.slice(0, 12).map(([k, g]) => sayVal(shortName(k)).toLowerCase() + (withAmt ? ', ' + sayNum(g.a) : '')).join(withAmt ? ' ; ' : ', ')}${rows.length > 12 ? `${withAmt ? ' ;' : ','} et ${rows.length - 12} autre${rows.length - 12 > 1 ? 's' : ''} à l'écran` : ''}.`;
   const second = g => b ? `${esc(b.name)} : <b class="${g.b < 0 ? 'neg' : ''}" style="font-weight:600">${eur0(g.b)}</b>` : date ? (g.dt ? 'Payé le ' + g.dt.toLocaleDateString('fr-FR') : 'Pas encore payé') : '';
   const h = `<div class="ans"><small>Liste · ${esc(d.name)}${filt ? ' · ' + esc(filt) : ''} · classés par ${esc(a ? a.name.toLowerCase() : '')}</small><div class="big">${rows.length}<i>${esc(art)}</i></div><p class="said">« ${esc(said)} »</p></div>
 <ul class="list">${rows.map(([k, g]) => `<li class="${g.a < 0 ? 'n' : ''}"><em></em><button type="button" data-q="${esc((P && P.forced ? '' : P ? P.q.replace(/^.*?\b(listes?|lister|quels sont|quelles sont)\b[^,]*/i, '') + ' ' : '') + d.name + ' « ' + k + ' »')}" style="text-align:left;min-height:32px">${esc(disp(k))}${second(g) ? `<br><span class="note" style="margin:0">${second(g)}</span>` : ''}</button><b>${a ? eur0(g.a) : ''}</b>${bar(g.a, max)}</li>`).join('')}</ul>
